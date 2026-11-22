@@ -147,6 +147,21 @@
 
             .book-desc { margin: 8px 0 0; font-size: 15.5px; line-height: 1.7; }
 
+            /* A group of books: a series in reading order, then the rest. */
+            .group { border-top: 1px solid var(--border-strong); padding-top: 22px; }
+            .group + .group { margin-top: 20px; }
+            .group-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+            .group-note { margin: 2px 0 14px; font-size: 14px; color: var(--text-muted); }
+            .group .book:last-child { padding-bottom: 12px; }
+            .series .book { display: grid; grid-template-columns: 30px 1fr; }
+            .book-num {
+                font-size: 20px;
+                font-weight: 600;
+                line-height: 1.3;
+                color: var(--text-muted);
+                font-variant-numeric: tabular-nums;
+            }
+
             footer {
                 padding: 28px 24px 32px;
                 text-align: center;
@@ -183,46 +198,82 @@
             <h1>Books</h1>
             <p class="lede">From systems to agents, and what it means to trust them.</p>
 
-            <a class="book" href="https://golang.design/under-the-hood">
-                <h2 class="book-title">Go: Under the Hood</h2>
-                <p class="book-sub" lang="zh-CN">Go 语言原本</p>
-                <p class="book-desc">How the Go language and its runtime actually work, traced from source to machine.</p>
-            </a>
-            <a class="book" href="/modern-cpp/">
-                <h2 class="book-title">Modern C++ Tutorial</h2>
-                <p class="book-sub"><span lang="zh-CN">现代 C++ 教程</span> · C++11 to C++26 On the Fly</p>
-                <p class="book-desc">A fast, on-the-fly path through the modern C++ standards, from C++11 to C++26.</p>
-            </a>
-            <a class="book" href="https://aaai.latere.ai/">
-                <h2 class="book-title">AI as an Infrastructure</h2>
-                <p class="book-sub"><span lang="zh-CN">AI 基建：从系统到智能体</span> · From Systems to Agents</p>
-                <p class="book-desc">The history, design decisions, and foundations of building AI, from systems to agents.</p>
-            </a>
-            <a class="book" href="/alignbook/">
-                <h2 class="book-title">AI Alignment</h2>
-                <p class="book-sub">From the Optimization Problem to the Institutions Around It</p>
-                <p class="book-desc">Alignment as four stacked problems, specification, instillation, verification, and maintenance under pressure, and as a problem of delegation under an asymmetry of competence and visibility.</p>
-            </a>
-            <a class="book" href="/unverifiable-world">
-                <h2 class="book-title">An Unverifiable World</h2>
-                <p class="book-sub" lang="zh-CN">在无法验证的世界里</p>
-                <p class="book-desc">On knowledge, trust, and judgment when we can no longer verify what machines produce.</p>
-            </a>
-            <a class="book" href="/bobook/">
-                <h2 class="book-title">Bayesian Optimization</h2>
-                <p class="book-sub"><span lang="zh-CN">贝叶斯优化：从基本原理到人类偏好</span> · From First Principles to Human Preferences</p>
-                <p class="book-desc">Optimizing what you cannot write down, from probability to learning from human comparisons, and what a preference is.</p>
-            </a>
-            <a class="book" href="/swedish-tutorial/">
-                <h2 class="book-title">Swedish Tutorial</h2>
-                <p class="book-sub"><span lang="zh-CN">瑞典语零基础教程</span> · From Zero, in Chinese and English</p>
-                <p class="book-desc">Swedish from zero to B1 for readers who know Chinese and English, with every example in all three languages.</p>
-            </a>
-            <a class="book" href="/german-tutorial/">
-                <h2 class="book-title">German Tutorial</h2>
-                <p class="book-sub"><span lang="zh-CN">德语零基础教程</span> · From Zero, in Chinese and English</p>
-                <p class="book-desc">German grammar from zero for readers who know Chinese and English, set against both languages, with word lists from A1 to B2.</p>
-            </a>
+            <section class="group series" aria-labelledby="g-safety">
+                <h2 class="group-title" id="g-safety">AI safety</h2>
+                <p class="group-note">A series of three, in reading order, with a companion.</p>
+                <a class="book" href="/scalable-oversight/">
+                    <span class="book-num" aria-hidden="true">1</span>
+                    <div>
+                        <h3 class="book-title">Scalable Oversight</h3>
+                        <p class="book-sub"><span lang="zh-CN">Scalable Oversight 入门：当 AI 的输出超出你的判断能力</span> · An Introduction, in Chinese</p>
+                        <p class="book-desc">A first textbook, in Chinese, around one question: an AI wrote a program you cannot follow, so how do you decide whether to use it? It needs school mathematics only.</p>
+                    </div>
+                </a>
+                <a class="book" href="/alignbook/">
+                    <span class="book-num" aria-hidden="true">2</span>
+                    <div>
+                        <h3 class="book-title">AI Alignment</h3>
+                        <p class="book-sub">From the Optimization Problem to the Institutions Around It</p>
+                        <p class="book-desc">Alignment as four stacked problems, specification, instillation, verification, and maintenance under pressure, and as a problem of delegation under an asymmetry of competence and visibility.</p>
+                    </div>
+                </a>
+                <a class="book" href="/minterp/">
+                    <span class="book-num" aria-hidden="true">3</span>
+                    <div>
+                        <h3 class="book-title">minterp</h3>
+                        <p class="book-sub">Interpretability by Hand, on a Model You Can Train</p>
+                        <p class="book-desc">One thing a small language model does, followed through the methods for looking inside a network: reading activations, probes, patching, circuits, sparse autoencoders, and steering.</p>
+                    </div>
+                </a>
+                <a class="book" href="https://minllm.latere.site/">
+                    <span class="book-num" aria-hidden="true">+</span>
+                    <div>
+                        <h3 class="book-title">minllm</h3>
+                        <p class="book-sub">The companion · A Language Model Pipeline from Scratch</p>
+                        <p class="book-desc">The pipeline that makes the model minterp opens: from raw text to a tokenizer, a pretrained model, an inference engine, a chat model, and reinforcement learning, small enough to run on a laptop.</p>
+                    </div>
+                </a>
+            </section>
+
+            <section class="group" aria-labelledby="g-more">
+                <h2 class="group-title" id="g-more">More books</h2>
+                <p class="group-note">On AI, systems, and languages.</p>
+                <a class="book" href="https://aaai.latere.ai/">
+                    <h3 class="book-title">AI as an Infrastructure</h3>
+                    <p class="book-sub"><span lang="zh-CN">AI 基建：从系统到智能体</span> · From Systems to Agents</p>
+                    <p class="book-desc">The history, design decisions, and foundations of building AI, from systems to agents.</p>
+                </a>
+                <a class="book" href="/unverifiable-world">
+                    <h3 class="book-title">An Unverifiable World</h3>
+                    <p class="book-sub" lang="zh-CN">在无法验证的世界里</p>
+                    <p class="book-desc">On knowledge, trust, and judgment when we can no longer verify what machines produce.</p>
+                </a>
+                <a class="book" href="/bobook/">
+                    <h3 class="book-title">Bayesian Optimization</h3>
+                    <p class="book-sub"><span lang="zh-CN">贝叶斯优化：从基本原理到人类偏好</span> · From First Principles to Human Preferences</p>
+                    <p class="book-desc">Optimizing what you cannot write down, from probability to learning from human comparisons, and what a preference is.</p>
+                </a>
+                <a class="book" href="https://golang.design/under-the-hood">
+                    <h3 class="book-title">Go: Under the Hood</h3>
+                    <p class="book-sub" lang="zh-CN">Go 语言原本</p>
+                    <p class="book-desc">How the Go language and its runtime actually work, traced from source to machine.</p>
+                </a>
+                <a class="book" href="/modern-cpp/">
+                    <h3 class="book-title">Modern C++ Tutorial</h3>
+                    <p class="book-sub"><span lang="zh-CN">现代 C++ 教程</span> · C++11 to C++26 On the Fly</p>
+                    <p class="book-desc">A fast, on-the-fly path through the modern C++ standards, from C++11 to C++26.</p>
+                </a>
+                <a class="book" href="/swedish-tutorial/">
+                    <h3 class="book-title">Swedish Tutorial</h3>
+                    <p class="book-sub"><span lang="zh-CN">瑞典语零基础教程</span> · From Zero, in Chinese and English</p>
+                    <p class="book-desc">Swedish from zero to B1 for readers who know Chinese and English, with every example in all three languages.</p>
+                </a>
+                <a class="book" href="/german-tutorial/">
+                    <h3 class="book-title">German Tutorial</h3>
+                    <p class="book-sub"><span lang="zh-CN">德语零基础教程</span> · From Zero, in Chinese and English</p>
+                    <p class="book-desc">German grammar from zero for readers who know Chinese and English, set against both languages, with word lists from A1 to B2.</p>
+                </a>
+            </section>
         </main>
 
         <footer>
