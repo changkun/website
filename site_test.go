@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -121,4 +122,59 @@ func TestStatusOverride(t *testing.T) {
 			t.Errorf("got status %d, want %d", w.Code, http.StatusUnauthorized)
 		}
 	})
+}
+
+// TestHomeListsEveryBook holds the home page to the books page: every book
+// listed there has a link on the home page with the same address and the
+// same name, and the two pages list the books in the same order. A book
+// added to one page and forgotten on the other fails here.
+func TestHomeListsEveryBook(t *testing.T) {
+	books := string(mustRead(t, "books/index.html"))
+	home := string(mustRead(t, "index.html"))
+
+	// The address without a trailing slash, so /modern-cpp and /modern-cpp/ agree.
+	norm := func(href string) string { return strings.TrimSuffix(href, "/") }
+
+	type book struct{ href, title string }
+	var listed []book
+	entry := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)">.*?<h3 class="book-title">([^<]+)</h3>`)
+	for _, m := range entry.FindAllStringSubmatch(books, -1) {
+		listed = append(listed, book{norm(m[1]), strings.TrimSpace(m[2])})
+	}
+	if len(listed) == 0 {
+		t.Fatal("no book found on the books page: its markup changed and this test has to follow")
+	}
+
+	link := regexp.MustCompile(`<a href="([^"]+)"><svg class="icon" aria-hidden="true"><use href="#[^"]+"/></svg>([^<]+)</a>`)
+	names := map[string]string{}
+	var order []string
+	for _, m := range link.FindAllStringSubmatch(home, -1) {
+		names[norm(m[1])] = m[2]
+		order = append(order, norm(m[1]))
+	}
+
+	var want, got []string
+	for _, b := range listed {
+		name, ok := names[b.href]
+		if !ok {
+			t.Errorf("%s (%s) is on the books page and not on the home page", b.title, b.href)
+			continue
+		}
+		if name != b.title {
+			t.Errorf("%s is named %q on the home page and %q on the books page", b.href, name, b.title)
+		}
+		want = append(want, b.href)
+	}
+	onBooks := map[string]bool{}
+	for _, href := range want {
+		onBooks[href] = true
+	}
+	for _, href := range order {
+		if onBooks[href] {
+			got = append(got, href)
+		}
+	}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Errorf("the home page lists the books in another order than the books page:\nhome:  %v\nbooks: %v", got, want)
+	}
 }
