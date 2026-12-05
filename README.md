@@ -2,7 +2,10 @@
 
 One Go binary serves changkun.de:
 
-- `/` serves the static site embedded from `static/`.
+- `/` serves the static site embedded from `static/`. The home page
+  (`static/index.html`) links every book of the books page
+  (`static/books/index.html`) under the same name and in the same order; a
+  test fails when a book is on one page and not on the other.
 - `/<folder>/` serves each folder of `WWW_DIR`, such as the books and the
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
