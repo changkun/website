@@ -25,10 +25,12 @@ const page = path.join(root, 'static/books/index.html');
 const drawn = 'file://' + path.join(here, 'drawn.html');
 
 // The width of every image in pixels: three device pixels for each CSS
-// pixel of the widest cover on the page (100px).
-const W = 300;
+// pixel of a cover on a phone's two-book shelf (about 150px), and more
+// than two for the widest cover elsewhere.
+const W = 450;
 
-// The English landing page of each book, and the element that is its cover.
+// The English landing page of each book, and the element that is its cover,
+// in the order of the books page.
 // flat lays a cover drawn as a turning 3D book flat for the photograph.
 const flat = `.cv-book, .cv-l { transform: none !important; }
   .cv-spine, .cv-pages, .cv-back, .cv-sheen, .cv-shadow { display: none !important; }`;
@@ -37,11 +39,11 @@ const books = [
   { name: 'alignbook', url: 'https://changkun.de/alignbook/', sel: '.book-cover' },
   { name: 'minterp', url: drawn, sel: '#minterp' },
   { name: 'minllm', url: drawn, sel: '#minllm' },
-  { name: 'aaai', url: 'https://aaai.latere.ai/en/', sel: '.cv-front', css: flat },
   { name: 'unverifiable-world', url: 'https://changkun.de/unverifiable-world/', sel: '.cv' },
-  { name: 'bobook', url: 'https://changkun.de/bobook/', sel: '.book-cover' },
   { name: 'consensus-theories', url: 'https://changkun.de/consensus-theories/en/', sel: '.book-cover' },
+  { name: 'bobook', url: 'https://changkun.de/bobook/', sel: '.book-cover' },
   { name: 'axiom-of-choice', url: 'https://changkun.de/axiom-of-choice/en/', sel: '.book-cover' },
+  { name: 'aaai', url: 'https://aaai.latere.ai/en/', sel: '.cv-front', css: flat },
   { name: 'under-the-hood', url: 'https://golang.design/under-the-hood/en/', sel: 'img[src*="cover"]' },
   { name: 'bazel-for-go', url: drawn, sel: '#bazel-for-go' },
   { name: 'modern-cpp', url: 'https://changkun.de/modern-cpp/', sel: '.hero-cover img' },
