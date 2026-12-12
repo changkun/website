@@ -18,6 +18,10 @@ run:
 	ZOTERO_API_KEY=$$(op read op://Personal/Zotero/api-key 2>/dev/null) \
 	LIBRARY_DIR=./data LIBRARY_DEV_OWNER=1 WEBSITE_ADDR=localhost:8080 \
 	go run .
+# covers renders the cover images of the books page from the books' sites
+# and tools/covers/drawn.html. See tools/covers/covers.mjs.
+covers:
+	cd tools/covers && npm ci --silent && node covers.mjs
 # up starts the image just built, then removes all but the two newest
 # versions of it, so a deploy can still be rolled back by one.
 up:

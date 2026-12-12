@@ -1,0 +1,12 @@
+{
+  "name": "books-covers",
+  "private": true,
+  "type": "module",
+  "description": "Renders the cover images of the books page",
+  "scripts": {
+    "covers": "node covers.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}
