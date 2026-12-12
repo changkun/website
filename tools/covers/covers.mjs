@@ -42,7 +42,7 @@ const books = [
   { name: 'bobook', url: 'https://changkun.de/bobook/', sel: '.book-cover' },
   { name: 'consensus-theories', url: 'https://changkun.de/consensus-theories/en/', sel: '.book-cover' },
   { name: 'axiom-of-choice', url: 'https://changkun.de/axiom-of-choice/en/', sel: '.book-cover' },
-  { name: 'under-the-hood', url: 'https://golang.design/under-the-hood/', sel: 'img[src*="cover"]' },
+  { name: 'under-the-hood', url: 'https://golang.design/under-the-hood/en/', sel: 'img[src*="cover"]' },
   { name: 'bazel-for-go', url: drawn, sel: '#bazel-for-go' },
   { name: 'modern-cpp', url: 'https://changkun.de/modern-cpp/', sel: '.hero-cover img' },
   { name: 'swedish-tutorial', url: drawn, sel: '#swedish-tutorial' },
