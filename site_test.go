@@ -178,3 +178,27 @@ func TestHomeListsEveryBook(t *testing.T) {
 		t.Errorf("the home page lists the books in another order than the books page:\nhome:  %v\nbooks: %v", got, want)
 	}
 }
+
+// TestBooksHaveCovers holds every book of the books page to a cover: an
+// image in static/books/covers/ that the embedded site has, with its size
+// and a version set, as tools/covers writes them. A book added without one
+// fails here.
+func TestBooksHaveCovers(t *testing.T) {
+	books := string(mustRead(t, "books/index.html"))
+	entry := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)">(.*?)</a>`)
+	cover := regexp.MustCompile(`<img class="book-cover" src="/(books/covers/[^"?]+\.webp)\?v=[0-9a-f]{8}" width="([1-9][0-9]*)" height="([1-9][0-9]*)"`)
+	entries := entry.FindAllStringSubmatch(books, -1)
+	if len(entries) == 0 {
+		t.Fatal("no book found on the books page: its markup changed and this test has to follow")
+	}
+	for _, m := range entries {
+		c := cover.FindStringSubmatch(m[2])
+		if c == nil {
+			t.Errorf("%s has no cover with a size and version; run make covers", m[1])
+			continue
+		}
+		if _, err := fs.Stat(fsys, c[1]); err != nil {
+			t.Errorf("%s: its cover %s is not in the embedded site", m[1], c[1])
+		}
+	}
+}
