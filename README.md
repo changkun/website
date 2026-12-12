@@ -5,8 +5,9 @@ One Go binary serves changkun.de:
 - `/` serves the static site embedded from `static/`. The home page
   (`static/index.html`) links every book of the books page
   (`static/books/index.html`) under the same name and in the same order; a
-  test fails when a book is on one page and not on the other. Each book on
-  the books page shows its cover; see [Covers](#covers).
+  test fails when a book is on one page and not on the other. The books
+  page stands the books face-out on shelves, one shelf to a theme, each
+  book with its cover; see [Covers](#covers).
 - `/<folder>/` serves each folder of `WWW_DIR`, such as the books and the
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
@@ -45,8 +46,8 @@ blog's editor previews but does not publish; without the Zotero credentials,
 
 ## Covers
 
-Each entry of the books page shows the book's cover, a WebP in
-`static/books/covers/`. `make covers` writes them all (or `node covers.mjs
+Each book on the books page stands on its theme's shelf as its cover, a
+WebP in `static/books/covers/`, 450 pixels wide. `make covers` writes them all (or `node covers.mjs
 <name>...` in `tools/covers/` for some): a book whose site shows a cover is
 photographed from its English landing page, so the image is what a reader
 finds after the click, and a book without one gets the cover drawn for it in
@@ -57,8 +58,10 @@ no cover.
 
 It needs Node and a headless Chromium: set `CHROMIUM` to a binary on disk,
 or run `npx playwright-core install chromium-headless-shell` in
-`tools/covers/` once. Run it again when a book changes its cover, and add a
-book to the list in `covers.mjs` when it joins the page.
+`tools/covers/` once. Run it again when a book changes its cover. A book
+that joins the page goes into one of the themes (a `<section class="theme">`
+on the page, and onto the homepage at the same place in the order) and into
+the list in `covers.mjs`.
 
 ## Folders
 
