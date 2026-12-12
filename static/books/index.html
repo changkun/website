@@ -221,7 +221,11 @@
                 pointer-events: none;
             }
 
-            .book:focus-visible .book-jacket::after { box-shadow: inset 0 0 0 2px var(--text); }
+            /* Under the keyboard: taken off the shelf as under the
+             * pointer, with a ring of ink and paper, so it shows on a dark
+             * cover and on a light one in either theme. */
+            .book:focus-visible .book-jacket { transform: translateY(-6px); }
+            .book:focus-visible .book-jacket::after { box-shadow: inset 0 0 0 2px var(--text), inset 0 0 0 4px var(--bg); }
 
             .book-cover {
                 display: block;
@@ -298,13 +302,18 @@
             .page-stat { font-variant-numeric: tabular-nums; }
             .page-stat:has(#urlstat-page-pv:empty) { display: none; }
 
-            @media (max-width: 600px) {
-                main { padding: 64px 16px 16px; }
+            /* The narrower gap from here keeps a four-book column wide
+             * enough for its longest word beside a series number. */
+            @media (max-width: 640px) {
                 .shelves { --gap: 20px; }
             }
 
+            @media (max-width: 600px) {
+                main { padding: 64px 16px 16px; }
+            }
+
             /* A phone: two books to a shelf, each theme on its own. */
-            @media (max-width: 540px) {
+            @media (max-width: 580px) {
                 .shelves { --cols: 2; row-gap: 40px; }
                 .theme.half { grid-column: 1 / -1; }
                 .theme { row-gap: 32px; }
