@@ -125,11 +125,38 @@
 
             .lede { margin: 10px 0 32px; font-size: 16px; }
 
+            /* A book: its cover, and beside it the title, subtitle, and
+             * what the book is about. Covers keep their own proportions at
+             * one width, as books of different formats on a shelf do. */
             .book {
-                display: block;
-                padding: 24px 0;
+                display: grid;
+                grid-template-columns: 100px minmax(0, 1fr);
+                gap: 22px;
+                align-items: start;
+                padding: 22px 0;
                 border-top: 1px solid var(--border);
             }
+
+            .book-cover {
+                display: block;
+                width: 100%;
+                height: auto;
+                border-radius: 2px;
+                background: var(--bg-raised);
+                /* A light cover needs an edge on a white page. */
+                box-shadow: 0 0 0 1px var(--border), 0 2px 8px rgba(0, 0, 0, 0.08);
+                transition: transform 0.2s, box-shadow 0.2s;
+            }
+
+            .book:hover .book-cover {
+                transform: translateY(-2px);
+                box-shadow: 0 0 0 1px var(--border), 0 6px 16px rgba(0, 0, 0, 0.12);
+            }
+
+            /* Light paper would glare on the dark page. */
+            [data-theme="dark"] .book-cover { filter: brightness(0.88); }
+
+            .book-head { display: flex; gap: 10px; align-items: baseline; }
 
             .book-title {
                 margin: 0;
@@ -138,14 +165,15 @@
                 line-height: 1.3;
                 letter-spacing: -0.015em;
                 color: var(--text);
+                text-wrap: balance;
                 transition: color 0.2s;
             }
 
             .book:hover .book-title { color: var(--navy); }
 
-            .book-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-muted); }
+            .book-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-muted); text-wrap: pretty; }
 
-            .book-desc { margin: 8px 0 0; font-size: 15.5px; line-height: 1.7; }
+            .book-desc { margin: 8px 0 0; font-size: 15.5px; line-height: 1.7; text-wrap: pretty; }
 
             /* A group of books: a series in reading order, then the rest. */
             .group { border-top: 1px solid var(--border-strong); padding-top: 22px; }
@@ -153,8 +181,8 @@
             .group-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
             .group-note { margin: 2px 0 14px; font-size: 14px; color: var(--text-muted); }
             .group .book:last-child { padding-bottom: 12px; }
-            .series .book { display: grid; grid-template-columns: 30px 1fr; }
             .book-num {
+                flex: none;
                 font-size: 20px;
                 font-weight: 600;
                 line-height: 1.3;
@@ -179,7 +207,9 @@
 
             @media (max-width: 600px) {
                 main { padding: 64px 16px 16px; }
-                .book-title { font-size: 18px; }
+                .book { grid-template-columns: 76px minmax(0, 1fr); gap: 16px; }
+                .book-title, .book-num { font-size: 18px; }
+                .book-desc { font-size: 15px; line-height: 1.65; }
             }
         </style>
     </head>
@@ -202,33 +232,33 @@
                 <h2 class="group-title" id="g-safety">AI safety</h2>
                 <p class="group-note">A series of three, in reading order, with a companion.</p>
                 <a class="book" href="/scalable-oversight/en/">
-                    <span class="book-num" aria-hidden="true">1</span>
+                    <img class="book-cover" src="/books/covers/scalable-oversight.webp?v=c33ad827" width="300" height="450" alt="">
                     <div>
-                        <h3 class="book-title">Scalable Oversight</h3>
+                        <div class="book-head"><span class="book-num" aria-hidden="true">1</span><h3 class="book-title">Scalable Oversight</h3></div>
                         <p class="book-sub">An Introduction: When an AI's Output Exceeds Your Ability to Judge It</p>
                         <p class="book-desc">A first textbook around one question: an AI wrote a program you cannot follow, so how do you decide whether to use it? It needs school mathematics only.</p>
                     </div>
                 </a>
                 <a class="book" href="/alignbook/">
-                    <span class="book-num" aria-hidden="true">2</span>
+                    <img class="book-cover" src="/books/covers/alignbook.webp?v=850695e7" width="300" height="450" alt="">
                     <div>
-                        <h3 class="book-title">AI Alignment</h3>
+                        <div class="book-head"><span class="book-num" aria-hidden="true">2</span><h3 class="book-title">AI Alignment</h3></div>
                         <p class="book-sub">From the Optimization Problem to the Institutions Around It</p>
                         <p class="book-desc">Alignment as four stacked problems, specification, instillation, verification, and maintenance under pressure, and as a problem of delegation under an asymmetry of competence and visibility.</p>
                     </div>
                 </a>
                 <a class="book" href="/minterp/">
-                    <span class="book-num" aria-hidden="true">3</span>
+                    <img class="book-cover" src="/books/covers/minterp.webp?v=1345defe" width="300" height="450" alt="">
                     <div>
-                        <h3 class="book-title">Interpretability by Hand</h3>
+                        <div class="book-head"><span class="book-num" aria-hidden="true">3</span><h3 class="book-title">Interpretability by Hand</h3></div>
                         <p class="book-sub">On a Model You Can Train</p>
                         <p class="book-desc">One thing a small language model does, followed through the methods for looking inside a network: reading activations, probes, patching, circuits, sparse autoencoders, and steering.</p>
                     </div>
                 </a>
                 <a class="book" href="/minllm/">
-                    <span class="book-num" aria-hidden="true">+</span>
+                    <img class="book-cover" src="/books/covers/minllm.webp?v=c5b44e41" width="300" height="450" alt="">
                     <div>
-                        <h3 class="book-title">A Language Model from Scratch</h3>
+                        <div class="book-head"><span class="book-num" aria-hidden="true">+</span><h3 class="book-title">A Language Model from Scratch</h3></div>
                         <p class="book-sub">The companion · The Whole Pipeline, on a Laptop</p>
                         <p class="book-desc">The pipeline that builds the model the third book looks inside: from raw text to a tokenizer, a pretrained model, an inference engine, a chat model, and reinforcement learning, small enough to run on a laptop.</p>
                     </div>
@@ -239,52 +269,82 @@
                 <h2 class="group-title" id="g-more">More books</h2>
                 <p class="group-note">On AI, systems, and languages.</p>
                 <a class="book" href="https://aaai.latere.ai/">
-                    <h3 class="book-title">AI as an Infrastructure</h3>
-                    <p class="book-sub">From Systems to Agents</p>
-                    <p class="book-desc">The history, design decisions, and foundations of building AI, from systems to agents.</p>
+                    <img class="book-cover" src="/books/covers/aaai.webp?v=810b89a1" width="300" height="424" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">AI as an Infrastructure</h3>
+                        <p class="book-sub">From Systems to Agents</p>
+                        <p class="book-desc">The history, design decisions, and foundations of building AI, from systems to agents.</p>
+                    </div>
                 </a>
                 <a class="book" href="/unverifiable-world">
-                    <h3 class="book-title">An Unverifiable World</h3>
-                    <p class="book-desc">On knowledge, trust, and judgment when we can no longer verify what machines produce.</p>
+                    <img class="book-cover" src="/books/covers/unverifiable-world.webp?v=96d1fb4e" width="300" height="420" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">An Unverifiable World</h3>
+                        <p class="book-desc">On knowledge, trust, and judgment when we can no longer verify what machines produce.</p>
+                    </div>
                 </a>
                 <a class="book" href="/bobook/">
-                    <h3 class="book-title">Bayesian Optimization</h3>
-                    <p class="book-sub">From First Principles to Human Preferences</p>
-                    <p class="book-desc">Optimizing what you cannot write down, from probability to learning from human comparisons, and what a preference is.</p>
+                    <img class="book-cover" src="/books/covers/bobook.webp?v=849c0950" width="300" height="450" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">Bayesian Optimization</h3>
+                        <p class="book-sub">From First Principles to Human Preferences</p>
+                        <p class="book-desc">Optimizing what you cannot write down, from probability to learning from human comparisons, and what a preference is.</p>
+                    </div>
                 </a>
                 <a class="book" href="/consensus-theories/">
-                    <h3 class="book-title">Consensus</h3>
-                    <p class="book-sub">From Protocols to Institutions</p>
-                    <p class="book-desc">How a group that disagrees forms one decision and keeps going: protocols, voting, collective judgment, organizations, and what cheap proposals from AI change.</p>
+                    <img class="book-cover" src="/books/covers/consensus-theories.webp?v=3524c94d" width="300" height="450" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">Consensus</h3>
+                        <p class="book-sub">From Protocols to Institutions</p>
+                        <p class="book-desc">How a group that disagrees forms one decision and keeps going: protocols, voting, collective judgment, organizations, and what cheap proposals from AI change.</p>
+                    </div>
                 </a>
                 <a class="book" href="/axiom-of-choice/en/">
-                    <h3 class="book-title">The Axiom of Choice</h3>
-                    <p class="book-sub">Equivalents, Consequences, and Independence</p>
-                    <p class="book-desc">Where the axiom of choice is at work in mathematics and where it is not: its equivalent forms and weaker relatives, the theorems and paradoxes that follow from it, and why the other axioms of set theory can neither prove nor refute it.</p>
+                    <img class="book-cover" src="/books/covers/axiom-of-choice.webp?v=9ece1a0e" width="300" height="450" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">The Axiom of Choice</h3>
+                        <p class="book-sub">Equivalents, Consequences, and Independence</p>
+                        <p class="book-desc">Where the axiom of choice is at work in mathematics and where it is not: its equivalent forms and weaker relatives, the theorems and paradoxes that follow from it, and why the other axioms of set theory can neither prove nor refute it.</p>
+                    </div>
                 </a>
                 <a class="book" href="https://golang.design/under-the-hood">
-                    <h3 class="book-title">Go: Under the Hood</h3>
-                    <p class="book-desc">How the Go language and its runtime actually work, traced from source to machine.</p>
+                    <img class="book-cover" src="/books/covers/under-the-hood.webp?v=13765ae0" width="300" height="394" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">Go: Under the Hood</h3>
+                        <p class="book-desc">How the Go language and its runtime actually work, traced from source to machine.</p>
+                    </div>
                 </a>
                 <a class="book" href="/bazel-for-go/">
-                    <h3 class="book-title">Bazel for Go</h3>
-                    <p class="book-sub">What Scales and What Doesn't</p>
-                    <p class="book-desc">How the go command and Bazel are each designed, where each stops scaling as a Go codebase grows, and how to decide between the two.</p>
+                    <img class="book-cover" src="/books/covers/bazel-for-go.webp?v=3ade47db" width="300" height="450" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">Bazel for Go</h3>
+                        <p class="book-sub">What Scales and What Doesn't</p>
+                        <p class="book-desc">How the go command and Bazel are each designed, where each stops scaling as a Go codebase grows, and how to decide between the two.</p>
+                    </div>
                 </a>
                 <a class="book" href="/modern-cpp/">
-                    <h3 class="book-title">Modern C++ Tutorial</h3>
-                    <p class="book-sub">C++11 to C++26 On the Fly</p>
-                    <p class="book-desc">A fast, on-the-fly path through the modern C++ standards, from C++11 to C++26.</p>
+                    <img class="book-cover" src="/books/covers/modern-cpp.webp?v=0c5258cd" width="300" height="393" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">Modern C++ Tutorial</h3>
+                        <p class="book-sub">C++11 to C++26 On the Fly</p>
+                        <p class="book-desc">A fast, on-the-fly path through the modern C++ standards, from C++11 to C++26.</p>
+                    </div>
                 </a>
                 <a class="book" href="/swedish-tutorial/">
-                    <h3 class="book-title">Swedish Tutorial</h3>
-                    <p class="book-sub">From Zero to B1</p>
-                    <p class="book-desc">Swedish from the first sounds to B1: pronunciation, the grammar for reading and writing correct sentences, and a core vocabulary.</p>
+                    <img class="book-cover" src="/books/covers/swedish-tutorial.webp?v=8892628a" width="300" height="450" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">Swedish Tutorial</h3>
+                        <p class="book-sub">From Zero to B1</p>
+                        <p class="book-desc">Swedish from the first sounds to B1: pronunciation, the grammar for reading and writing correct sentences, and a core vocabulary.</p>
+                    </div>
                 </a>
                 <a class="book" href="/german-tutorial/">
-                    <h3 class="book-title">German Tutorial</h3>
-                    <p class="book-sub">From Zero to B2</p>
-                    <p class="book-desc">The German grammar for reading and writing correct sentences, from zero to B2, and how to take apart long words and long sentences.</p>
+                    <img class="book-cover" src="/books/covers/german-tutorial.webp?v=eb40b385" width="300" height="450" alt="" loading="lazy">
+                    <div>
+                        <h3 class="book-title">German Tutorial</h3>
+                        <p class="book-sub">From Zero to B2</p>
+                        <p class="book-desc">The German grammar for reading and writing correct sentences, from zero to B2, and how to take apart long words and long sentences.</p>
+                    </div>
                 </a>
             </section>
         </main>
