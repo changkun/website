@@ -5,7 +5,8 @@ One Go binary serves changkun.de:
 - `/` serves the static site embedded from `static/`. The home page
   (`static/index.html`) links every book of the books page
   (`static/books/index.html`) under the same name and in the same order; a
-  test fails when a book is on one page and not on the other.
+  test fails when a book is on one page and not on the other. Each book on
+  the books page shows its cover; see [Covers](#covers).
 - `/<folder>/` serves each folder of `WWW_DIR`, such as the books and the
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
@@ -40,6 +41,24 @@ blog's editor previews but does not publish; without the Zotero credentials,
 | `internal/library/` | The library: Zotero sync, owner pages, shares, comments |
 | `internal/owner/` | The owner's login and session, for the library and the editor |
 | `internal/githubtest/` | GitHub's API served from a bare repository on disk, for tests |
+| `tools/covers/` | Renders the cover images of the books page (Node, not part of the binary) |
+
+## Covers
+
+Each entry of the books page shows the book's cover, a WebP in
+`static/books/covers/`. `make covers` writes them all (or `node covers.mjs
+<name>...` in `tools/covers/` for some): a book whose site shows a cover is
+photographed from its English landing page, so the image is what a reader
+finds after the click, and a book without one gets the cover drawn for it in
+`tools/covers/drawn.html`. The script then sets each `<img>` on the page to
+the file's size and to a `?v=` of its content, since browsers keep an image
+at an unchanged address for hours. A test fails when a book on the page has
+no cover.
+
+It needs Node and a headless Chromium: set `CHROMIUM` to a binary on disk,
+or run `npx playwright-core install chromium-headless-shell` in
+`tools/covers/` once. Run it again when a book changes its cover, and add a
+book to the list in `covers.mjs` when it joins the page.
 
 ## Folders
 
