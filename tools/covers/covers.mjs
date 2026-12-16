@@ -42,6 +42,7 @@ const books = [
   { name: 'unverifiable-world', url: 'https://changkun.de/unverifiable-world/', sel: '.cv' },
   { name: 'consensus-theories', url: 'https://changkun.de/consensus-theories/en/', sel: '.book-cover' },
   { name: 'public-relations', url: 'https://changkun.de/public-relations/en/', sel: '.book-cover' },
+  { name: 'agent-eval', url: 'https://changkun.de/agent-eval/zh/', sel: '.book-cover' },
   { name: 'bobook', url: 'https://changkun.de/bobook/', sel: '.book-cover' },
   { name: 'axiom-of-choice', url: 'https://changkun.de/axiom-of-choice/en/', sel: '.book-cover' },
   { name: 'aaai', url: 'https://aaai.latere.ai/en/', sel: '.cv-front', css: flat },
