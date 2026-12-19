@@ -267,6 +267,31 @@ func TestEditorPreviewLines(t *testing.T) {
 	}
 }
 
+// An image alone in its paragraph with a title is a figure with a caption,
+// linked to its file; any other image stays as it was.
+func TestEditorPreviewFigure(t *testing.T) {
+	h := newEditorHandler(t, nil)
+	body := "Text.\n\n![two \"nodes\"](fig.svg \"How <nodes> agree.\")\n\n![untitled](fig.svg)\n\nInline ![x](fig.svg \"t\") here.\n\n![](clip.mp4 \"A clip.\")\n"
+	d := draft{Kind: "post", Body: body, Files: []upload{{Name: "fig.svg", SHA: "abc"}, {Name: "clip.mp4", SHA: "def"}}}
+	rec := do(t, h, "POST", "/blog/new/preview", "application/json", asJSON(t, d), true)
+	var res struct {
+		HTML string `json:"html"`
+	}
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &res) != nil {
+		t.Fatalf("preview = %d %s", rec.Code, rec.Body)
+	}
+	for _, want := range []string{
+		`<figure data-line="2"><a class="figure-zoom" href="/blog/new/files/abc/fig.svg"><img src="/blog/new/files/abc/fig.svg" alt="two “nodes”" loading="lazy" decoding="async"></a><figcaption>How &lt;nodes&gt; agree.</figcaption></figure>`,
+		`<p data-line="4"><img src="/blog/new/files/abc/fig.svg" alt="untitled" loading="lazy" decoding="async"></p>`,
+		`<img src="/blog/new/files/abc/fig.svg" alt="x" title="t" loading="lazy" decoding="async">`,
+		`<p data-line="8"><video src="/blog/new/files/def/clip.mp4"`,
+	} {
+		if !strings.Contains(res.HTML, want) {
+			t.Errorf("preview lacks %q:\n%s", want, res.HTML)
+		}
+	}
+}
+
 func TestEditorPublish(t *testing.T) {
 	pub := &fakePublisher{blobs: map[string][]byte{}, created: map[string][]ideas.File{}}
 	h := newEditorHandler(t, pub)

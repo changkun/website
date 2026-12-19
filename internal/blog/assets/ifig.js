@@ -158,7 +158,7 @@
       var stage = el('div', { class: 'ifig-stage' }, host);
       var controls = el('div', { class: 'ifig-controls' }, host);
       var lang = langOf(img);
-      var anchor = img.closest('p') || img;
+      var anchor = img.closest('a.figure-zoom') || img.closest('p') || img;
       anchor.parentNode.insertBefore(host, anchor);
       try {
         var fig = build({

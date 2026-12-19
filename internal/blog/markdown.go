@@ -104,6 +104,7 @@ type blogRenderer struct{}
 
 func (r *blogRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(ast.KindFencedCodeBlock, r.code)
+	reg.Register(KindFigure, r.figure)
 	reg.Register(ast.KindImage, r.image)
 	reg.Register(ast.KindLink, r.link)
 	reg.Register(passthrough.KindPassthroughInline, r.math)
@@ -205,6 +206,70 @@ func (r *blogRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 		w.WriteString(`"`)
 	}
 	w.WriteString(` loading="lazy" decoding="async">`)
+	return ast.WalkSkipChildren, nil
+}
+
+// A figure is an image alone in its paragraph that has a title, as in
+// ![two nodes](fig-1.en.svg "How the nodes agree."): it is drawn with its
+// title as a caption under it, and links to its file, which opens large.
+type figure struct {
+	ast.BaseBlock
+	image *ast.Image
+}
+
+// KindFigure is the kind of a figure.
+var KindFigure = ast.NewNodeKind("Figure")
+
+func (n *figure) Kind() ast.NodeKind { return KindFigure }
+
+func (n *figure) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
+
+// figures makes a figure of each paragraph of doc that holds only an image
+// with a title, other than a video or a sound. The figure keeps the
+// paragraph's lines, for markLines.
+func figures(doc ast.Node) {
+	var found []*ast.Paragraph
+	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		p, ok := n.(*ast.Paragraph)
+		if !entering || !ok {
+			return ast.WalkContinue, nil
+		}
+		if img, ok := p.FirstChild().(*ast.Image); ok && img == p.LastChild() && len(bytes.TrimSpace(img.Title)) > 0 {
+			if _, isMedia := media[strings.ToLower(path.Ext(string(img.Destination)))]; !isMedia {
+				found = append(found, p)
+			}
+		}
+		return ast.WalkSkipChildren, nil
+	})
+	for _, p := range found {
+		img := p.FirstChild().(*ast.Image)
+		f := &figure{image: img}
+		f.SetLines(p.Lines())
+		p.RemoveChild(p, img)
+		f.AppendChild(f, img)
+		p.Parent().ReplaceChild(p.Parent(), p, f)
+	}
+}
+
+// figure draws a figure: its image, without the title, inside a link to its
+// file, and the title as a caption.
+func (r *blogRenderer) figure(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	n := node.(*figure)
+	dest := gohtml.EscapeString(canonical(string(n.image.Destination)))
+	w.WriteString("<figure")
+	html.RenderAttributes(w, n, nil)
+	w.WriteString(`><a class="figure-zoom" href="`)
+	w.WriteString(dest)
+	w.WriteString(`"><img src="`)
+	w.WriteString(dest)
+	w.WriteString(`" alt="`)
+	w.Write(util.EscapeHTML(plainText(n.image, src)))
+	w.WriteString(`" loading="lazy" decoding="async"></a><figcaption>`)
+	w.Write(util.EscapeHTML(bytes.TrimSpace(n.image.Title)))
+	w.WriteString("</figcaption></figure>\n")
 	return ast.WalkSkipChildren, nil
 }
 
@@ -439,6 +504,7 @@ func render(p *Page, body []byte) error {
 	ctx := parser.NewContext(parser.WithIDs(&headingIDs{seen: map[string]bool{}}))
 	doc := md.Parser().Parse(text.NewReader(body), parser.WithContext(ctx))
 	resolve(doc, p.links)
+	figures(doc)
 	if p.lines {
 		markLines(doc, body, shifts)
 	}

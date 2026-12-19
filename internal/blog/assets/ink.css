@@ -652,6 +652,16 @@ svg { width: 16px; height: 16px; flex: none; }
 
 .prose figcaption { margin-top: -0.8em; font-size: 13.5px; text-align: center; color: var(--text-muted); }
 
+/* A figure's image links to its file, to open it large. */
+.prose a.figure-zoom { display: block; text-decoration: none; }
+
+/* The drawings of a deep dive have dark ink on no background. On the dark
+ * theme they are inverted, with the hue turned back, so the ink is light
+ * and the accents keep their colours. */
+[data-theme="dark"] .idea-augmented img[src*="/fig-"][src$=".svg"] {
+    filter: invert(1) hue-rotate(180deg);
+}
+
 .prose hr { margin: 2.5em 0; border: 0; border-top: 1px solid var(--border); }
 
 .prose table {
