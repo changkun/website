@@ -115,11 +115,16 @@ has. An idea goes through the [ideas pipeline](#ideas), and into a folder
 when it has files. A video or a sound in image syntax, `![](clip.mp4)`, plays in
 the page, and a file beside a page is linked by its full address, so it
 also shows in lists and feeds. An image alone in its paragraph with a title,
-`![alt](fig.png "caption")`, is a figure with the title as its caption; a
-drawing `fig-N.<lang>.svg` with `fig-N.motion.json` beside it is a
+`![alt](fig.png "caption")`, is a figure with the title as its caption. A
+figure whose image is a drawing of the folder, `fig-N.<lang>.svg`, has the
+drawing written into the page itself, so that its text is set in the
+page's font: cleaned again by the ideas pipeline's whitelist, with a
+prefix before its ids so that no two drawings on a page share one, and
+without its font family. Lists, feeds, and a drawing the whitelist refuses
+keep the image. A drawing with `fig-N.motion.json` beside it is a
 [figure that moves](#figures-that-move), played on the page by
-`motion.js`. A click or tap on any image in a post opens it over the page,
-to pinch, pan and zoom. Without `GIT_TOKEN` and `LLM_API_KEY` the
+`motion.js`. A click or tap on any image or drawing in a post opens it over
+the page, to pinch, pan and zoom; a drawing opens as a copy of itself. Without `GIT_TOKEN` and `LLM_API_KEY` the
 editor previews but does not publish.
 
 The owner also sees an Edit link on each post and idea, served to no one
@@ -263,15 +268,14 @@ keyframes and any problems found, for one correction. Without a renderer,
 or when the keyframes still fail, the figure publishes still. The step and
 slider labels are translated with the other texts.
 
-On an idea's page, `motion.js` fetches the drawing and the keyframes,
-cleans the drawing again by the same whitelist, gives its ids a prefix of
-their own, and plays it in place of the image with the controls of
-`ifig.js`. Numbers move between frames when both values have the same
+On an idea's page, where the drawing is written into the page with a
+prefix before its ids, `motion.js` fetches the keyframes, checks them
+again, and plays them on that drawing with the controls of `ifig.js`. Numbers move between frames when both values have the same
 form, hex colours blend, anything else switches halfway, and what a frame
 lists in `jump` takes its new value at once. It plays only
 on screen, starts paused for readers who ask for reduced motion, and on any
-failure leaves the image, which is also what feeds, lists and readers
-without script get.
+failure leaves the drawing still, as readers without script see it; feeds
+and lists show the image.
 
 To try the step on an idea already published, without committing anything:
 
