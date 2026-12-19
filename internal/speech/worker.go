@@ -52,13 +52,14 @@ func NewWorker(m *Maker, state func() (string, error), pages func() ([]Page, err
 }
 
 // Run works until ctx is done. It looks at the checkout once a minute and
-// makes a pass when it has changed, or when a day has begun and the last
-// pass left work: the day's budget ran out, or a page failed. A page
-// that failed is not tried again before then, so a passage the voice
-// keeps getting wrong costs a few tries a day at most.
+// makes a pass when it has changed, or when the last pass left work and
+// its time to try again has come: the next day when the day's budget ran
+// out, an hour later when a page failed or the voice could not be
+// reached. A passage the voice keeps getting wrong thus costs a few tries
+// an hour at most, all of them within the day's budget.
 func (w *Worker) Run(ctx context.Context) {
-	var last, day string
-	unfinished := false
+	var last string
+	var again time.Time // when to make a pass with no change; zero for never
 	t := time.NewTimer(w.every)
 	defer t.Stop()
 	for {
@@ -68,24 +69,43 @@ func (w *Worker) Run(ctx context.Context) {
 		case <-t.C:
 		}
 		state, err := w.State()
-		today := w.now().UTC().Format(time.DateOnly)
+		now := w.now()
 		switch {
 		case err != nil:
 			w.Log.Printf("speech: the checkout cannot be read: %v", err)
-		case state != last || unfinished && today != day:
-			unfinished = w.pass(ctx)
-			last, day = state, today
+		case state != last || !again.IsZero() && !now.Before(again):
+			last, again = state, time.Time{}
+			switch w.pass(ctx) {
+			case spent:
+				y, m, d := now.UTC().Date()
+				again = time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)
+			case left:
+				again = now.Add(retryAfter)
+			}
 		}
 		t.Reset(w.every)
 	}
 }
 
-// pass makes what the pages lack, and reports whether it left work.
-func (w *Worker) pass(ctx context.Context) (unfinished bool) {
+// retryAfter is how long the worker waits to try again after a page
+// failed or the voice could not be reached.
+const retryAfter = time.Hour
+
+// How a pass ended.
+type outcome int
+
+const (
+	finished outcome = iota // every page has its audio
+	left                    // a page failed or the voice could not be reached
+	spent                   // the day's budget ran out
+)
+
+// pass makes what the pages lack, and reports what it left.
+func (w *Worker) pass(ctx context.Context) (end outcome) {
 	pages, err := w.Pages()
 	if err != nil {
 		w.Log.Printf("speech: the pages cannot be read: %v", err)
-		return true
+		return left
 	}
 	made, failed := 0, 0
 	defer func() {
@@ -95,7 +115,7 @@ func (w *Worker) pass(ctx context.Context) (unfinished bool) {
 	for _, p := range pages {
 		for _, lang := range Langs {
 			if ctx.Err() != nil {
-				return true
+				return left
 			}
 			res, err := w.Maker.Make(ctx, p, lang, w.budget)
 			if res.Joined {
@@ -103,19 +123,19 @@ func (w *Worker) pass(ctx context.Context) (unfinished bool) {
 			}
 			switch {
 			case errors.Is(err, ErrBudget):
-				w.Log.Printf("speech: the day's budget of %d characters is spent; the rest waits for tomorrow", DailyBudget)
-				return true
+				w.Log.Printf("speech: the day's budget of %d characters is spent; the rest waits for tomorrow", w.budget.Limit())
+				return spent
 			case errors.Is(err, errStop):
-				w.Log.Printf("speech: %s %s: %v; the rest waits for tomorrow", p.Path, lang, err)
-				return true
+				w.Log.Printf("speech: %s %s: %v; the rest waits an hour", p.Path, lang, err)
+				return left
 			case err != nil && ctx.Err() == nil:
 				w.Log.Printf("speech: %s %s: no audio: %v", p.Path, lang, err)
 				failed++
-				unfinished = true
+				end = left
 			}
 		}
 	}
-	return unfinished
+	return end
 }
 
 // budget is what may be spent on speech in a day, in characters sent to

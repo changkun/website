@@ -137,7 +137,7 @@ func TestWorkerFollowsTheCheckout(t *testing.T) {
 	}
 }
 
-func TestWorkerTriesAFailedPageTheNextDay(t *testing.T) {
+func TestWorkerTriesAFailedPageAnHourLater(t *testing.T) {
 	voice := &script{say: func(text string, n int) (string, error) {
 		if strings.HasPrefix(text, "Sentence 0") {
 			return "Something else entirely.", nil
@@ -167,10 +167,49 @@ func TestWorkerTriesAFailedPageTheNextDay(t *testing.T) {
 	n := voice.requests()
 	time.Sleep(50 * time.Millisecond)
 	if voice.requests() != n {
-		t.Fatalf("a failed page was tried again the same day")
+		t.Fatalf("a failed page was tried again at once")
 	}
-	clk.add(24 * time.Hour)
-	within(t, "the pass of the next day", func() bool { return voice.requests() > n })
+	clk.add(59 * time.Minute)
+	time.Sleep(50 * time.Millisecond)
+	if voice.requests() != n {
+		t.Fatalf("a failed page was tried again within the hour")
+	}
+	clk.add(time.Minute)
+	within(t, "the pass an hour later", func() bool { return voice.requests() > n })
+}
+
+func TestWorkerWaitsForTheNextDayWhenTheBudgetIsSpent(t *testing.T) {
+	voice := &script{}
+	m := NewMaker(t.TempDir(), voice, FakeEncoder{}, quiet)
+	co := &checkout{state: "a", pages: []Page{samplePage("/posts/x/")}}
+	w := NewWorker(m, co.State, co.Pages, quiet)
+	w.every = 5 * time.Millisecond
+	clk := &clock{t: time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)}
+	w.now = clk.now
+	// A budget that holds one language of the page and not the other.
+	en := Chars(m.Plan(co.pages[0], "en"))
+	w.budget = newBudget(filepath.Join(t.TempDir(), "budget.json"), en, clk.now)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		w.Run(ctx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+
+	within(t, "the first pass", func() bool { return m.store.manifest("/posts/x/", "en") != nil })
+	time.Sleep(30 * time.Millisecond)
+	n := voice.requests()
+	clk.add(2 * time.Hour)
+	time.Sleep(50 * time.Millisecond)
+	if voice.requests() != n || m.store.manifest("/posts/x/", "zh") != nil {
+		t.Fatalf("the worker spoke again on a spent budget the same day")
+	}
+	clk.add(12 * time.Hour)
+	within(t, "the pass of the next day", func() bool { return m.store.manifest("/posts/x/", "zh") != nil })
 }
 
 func TestBudgetIsKeptOverARestart(t *testing.T) {
