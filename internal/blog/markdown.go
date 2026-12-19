@@ -40,7 +40,17 @@ import (
 // with one change: math between $ or $$ is passed to MathJax untouched,
 // where Hugo dropped the backslashes of \\ and \{ and turned _x_ into
 // emphasis.
+//
+// HTML in the markdown is written into the page as it is, which the
+// owner's posts use, except in the deep dive of an idea: a model writes
+// it, after reading pages of the web, so its HTML is shown as text and
+// its links may not run script. See untrusted.
 var md = goldmark.New(
+	goldmark.WithParser(parser.NewParser(
+		parser.WithBlockParsers(blockParsers()...),
+		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
+		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
+	)),
 	goldmark.WithExtensions(
 		extension.Table,
 		extension.Linkify,
@@ -107,8 +117,216 @@ func (r *blogRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(KindFigure, r.figure)
 	reg.Register(ast.KindImage, r.image)
 	reg.Register(ast.KindLink, r.link)
+	reg.Register(ast.KindAutoLink, r.autoLink)
+	reg.Register(ast.KindHTMLBlock, r.htmlBlock)
+	reg.Register(ast.KindRawHTML, r.rawHTML)
 	reg.Register(passthrough.KindPassthroughInline, r.math)
 	reg.Register(passthrough.KindPassthroughBlock, r.math)
+}
+
+// A model writes the deep dive of an idea, the markdown between
+// {{% augmented %}} and {{% /augmented %}}, after reading pages of the
+// web, and the page is served from changkun.de, the origin of the owner's
+// login. So what a deep dive holds must not run there: its HTML is shown
+// as text, a link or an image whose address could run script points
+// nowhere, and a heading keeps no attribute but its anchor. The rest of
+// the page is rendered as before.
+//
+// spans are the byte ranges of a body, after expand, that a model wrote.
+type spans [][2]int
+
+// has reports whether the byte at offset at is in one of s.
+func (s spans) has(at int) bool {
+	for _, r := range s {
+		if at >= r[0] && at < r[1] {
+			return true
+		}
+	}
+	return false
+}
+
+// crossed reports whether a range of s starts or ends after offset a and
+// at or before offset b.
+func (s spans) crossed(a, b int) bool {
+	for _, r := range s {
+		if a < r[0] && r[0] <= b || a < r[1] && r[1] <= b {
+			return true
+		}
+	}
+	return false
+}
+
+// untrustedAttr names the attribute of a document that holds its spans.
+// No renderer writes a document's attributes.
+var untrustedAttr = []byte("untrusted")
+
+// untrustedKey holds the spans of the body being parsed.
+var untrustedKey = parser.NewContextKey()
+
+// spansOf returns the spans of the document n belongs to.
+func spansOf(n ast.Node) spans {
+	doc, ok := n.(*ast.Document)
+	if !ok {
+		doc = n.OwnerDocument()
+	}
+	if doc == nil {
+		return nil
+	}
+	v, _ := doc.Attribute(untrustedAttr)
+	s, _ := v.(spans)
+	return s
+}
+
+// untrusted reports whether n is in a part of the body a model wrote,
+// by the offset of its first text, or that of the nearest block around
+// it that has one.
+func untrusted(n ast.Node) bool {
+	s := spansOf(n)
+	if len(s) == 0 {
+		return false
+	}
+	for ; n != nil; n = n.Parent() {
+		if at := startOf(n); at >= 0 {
+			return s.has(at)
+		}
+	}
+	return false
+}
+
+// blockParsers are goldmark's block parsers, with the HTML block parser
+// kept from running across the start or the end of a deep dive: an HTML
+// block such as <script> or <!-- ends only at its closing mark, and one
+// left open in a deep dive would otherwise take in the rest of the page.
+func blockParsers() []util.PrioritizedValue {
+	ps := parser.DefaultBlockParsers()
+	for i, p := range ps {
+		if p.Value == parser.NewHTMLBlockParser() {
+			ps[i].Value = boundedHTMLBlocks{p.Value.(parser.BlockParser)}
+		}
+	}
+	return ps
+}
+
+type boundedHTMLBlocks struct{ parser.BlockParser }
+
+func (b boundedHTMLBlocks) Continue(node ast.Node, reader text.Reader, pc parser.Context) parser.State {
+	if s, ok := pc.Get(untrustedKey).(spans); ok && node.Lines().Len() > 0 {
+		_, seg := reader.PeekLine()
+		if s.crossed(node.Lines().At(0).Start, seg.Start) {
+			return parser.Close
+		}
+	}
+	return b.BlockParser.Continue(node, reader, pc)
+}
+
+// sanitizeUntrusted strips the headings of the deep dives in doc of the
+// attributes written after them, such as {style=...}, but their anchor,
+// and points their links and images whose address could run script
+// nowhere.
+func sanitizeUntrusted(doc ast.Node) {
+	if len(spansOf(doc)) == 0 {
+		return
+	}
+	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.Heading:
+			if untrusted(n) && n.Attributes() != nil {
+				id, ok := n.AttributeString("id")
+				n.RemoveAttributes()
+				if ok {
+					n.SetAttributeString("id", id)
+				}
+			}
+		case *ast.Link:
+			if dangerous(n.Destination) && untrusted(n) {
+				n.Destination = nil
+			}
+		case *ast.Image:
+			if dangerous(n.Destination) && untrusted(n) {
+				n.Destination = nil
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+}
+
+// dangerous reports whether a browser could run script from the address
+// u, or load a document from it in place of an image.
+func dangerous(u []byte) bool {
+	return html.IsDangerousURL(bytes.TrimLeftFunc(u, func(r rune) bool { return r <= ' ' }))
+}
+
+// htmlBlock writes a block of HTML as it is, or, in a deep dive, as text
+// in a paragraph.
+func (r *blogRenderer) htmlBlock(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	n := node.(*ast.HTMLBlock)
+	s := spansOf(n)
+	write := func(seg text.Segment) {
+		if s.has(seg.Start) {
+			w.Write(util.EscapeHTML(seg.Value(src)))
+		} else {
+			html.DefaultWriter.SecureWrite(w, seg.Value(src))
+		}
+	}
+	asText := n.Lines().Len() > 0 && s.has(n.Lines().At(0).Start)
+	if entering {
+		if asText {
+			w.WriteString("<p>")
+		}
+		for i := 0; i < n.Lines().Len(); i++ {
+			write(n.Lines().At(i))
+		}
+		return ast.WalkContinue, nil
+	}
+	if n.HasClosure() {
+		write(n.ClosureLine)
+	}
+	if asText {
+		w.WriteString("</p>\n")
+	}
+	return ast.WalkContinue, nil
+}
+
+// rawHTML writes HTML within a line as it is, or, in a deep dive, as text.
+func (r *blogRenderer) rawHTML(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkSkipChildren, nil
+	}
+	n := node.(*ast.RawHTML)
+	s := spansOf(n)
+	for i := 0; i < n.Segments.Len(); i++ {
+		seg := n.Segments.At(i)
+		if s.has(seg.Start) {
+			w.Write(util.EscapeHTML(seg.Value(src)))
+		} else {
+			w.Write(seg.Value(src))
+		}
+	}
+	return ast.WalkSkipChildren, nil
+}
+
+// autoLink writes an address in angle brackets, or a bare one, as a link,
+// to nowhere in a deep dive if the address could run script.
+func (r *blogRenderer) autoLink(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	n := node.(*ast.AutoLink)
+	u := util.URLEscape(n.URL(src), false)
+	w.WriteString(`<a href="`)
+	if n.AutoLinkType == ast.AutoLinkEmail && !bytes.HasPrefix(bytes.ToLower(u), []byte("mailto:")) {
+		w.WriteString("mailto:")
+	}
+	if !dangerous(u) || !untrusted(n) {
+		w.Write(util.EscapeHTML(u))
+	}
+	w.WriteString(`">`)
+	w.Write(util.EscapeHTML(n.Label(src)))
+	w.WriteString(`</a>`)
+	return ast.WalkContinue, nil
 }
 
 func (r *blogRenderer) math(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -436,27 +654,40 @@ const moreMarker = "HUGOMORE42"
 // place before it rendered the markdown: the wrapped markdown stays
 // markdown between blank lines, inside a div. Each shortcode adds a line;
 // shifts are the lines of the result from which one more line was added,
-// in order.
-func expand(body []byte, p *Page) (out []byte, shifts []int) {
-	last, lines := 0, 0
+// in order. untrusted are the ranges of the result between the divs of
+// the deep dives.
+func expand(body []byte, p *Page) (out []byte, shifts []int, untrusted spans) {
+	body = lastupdate.ReplaceAll(body, []byte(p.Lastmod.Format("2006/01/02")))
+	last, lines, start := 0, 0, -1
 	for _, m := range shortcode.FindAllSubmatchIndex(body, -1) {
 		lines += bytes.Count(body[last:m[0]], []byte("\n"))
 		out = append(out, body[last:m[0]]...)
-		if m[3] > m[2] {
+		closing, name := m[3] > m[2], string(body[m[4]:m[5]])
+		if closing {
+			if name == "augmented" && start >= 0 {
+				untrusted = append(untrusted, [2]int{start, len(out)})
+				start = -1
+			}
 			out = append(out, "\n</div>"...)
 		} else {
-			class := "lang-" + string(body[m[4]:m[5]])
-			if class == "lang-augmented" {
+			class := "lang-" + name
+			if name == "augmented" {
 				class = "idea-augmented"
 			}
 			out = append(out, `<div class="`+class+`">`+"\n"...)
+			if name == "augmented" {
+				start = len(out)
+			}
 		}
 		lines++
 		shifts = append(shifts, lines)
 		last = m[1]
 	}
 	out = append(out, body[last:]...)
-	return lastupdate.ReplaceAll(out, []byte(p.Lastmod.Format("2006/01/02"))), shifts
+	if start >= 0 {
+		untrusted = append(untrusted, [2]int{start, len(out)})
+	}
+	return out, shifts, untrusted
 }
 
 // markLines gives each block at the top of doc a data-line attribute: the
@@ -495,16 +726,26 @@ func startOf(n ast.Node) int {
 // render renders p's markdown body into its content, summary, table of
 // contents, plain text and reading time.
 func render(p *Page, body []byte) error {
-	body, shifts := expand(body, p)
+	body, shifts, untrusted := expand(body, p)
 	divider := false
 	if loc := moreDivider.FindIndex(body); loc != nil {
 		divider = true
 		body = slices.Concat(body[:loc[0]], []byte(moreMarker), body[loc[1]:])
+		for i := range untrusted {
+			for j, at := range untrusted[i] {
+				if at > loc[0] {
+					untrusted[i][j] = at + len(moreMarker) - (loc[1] - loc[0])
+				}
+			}
+		}
 	}
 	ctx := parser.NewContext(parser.WithIDs(&headingIDs{seen: map[string]bool{}}))
+	ctx.Set(untrustedKey, untrusted)
 	doc := md.Parser().Parse(text.NewReader(body), parser.WithContext(ctx))
+	doc.SetAttribute(untrustedAttr, untrusted)
 	resolve(doc, p.links)
 	figures(doc)
+	sanitizeUntrusted(doc)
 	if p.lines {
 		markLines(doc, body, shifts)
 	}
