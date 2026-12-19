@@ -97,6 +97,48 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// TestMotionPage checks that an idea with a figure that moves loads the
+// figure kit and motion.js, and that its keyframes are served as JSON,
+// while a page without one loads neither.
+func TestMotionPage(t *testing.T) {
+	dir := t.TempDir()
+	idea := filepath.Join(dir, "content", "ideas", "2026-01-02-walk")
+	if err := os.MkdirAll(idea, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"index.md": "---\ndate: 2026-01-02T12:00:00\nslug: walk\ntitle: Walk\n---\n\n{{% en %}}\nAn idea.\n\n{{% augmented %}}\n" +
+			"![a walker](fig-1.en.svg \"A walker crosses.\")\n{{% /augmented %}}\n{{% /en %}}\n",
+		"fig-1.en.svg":      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"></svg>`,
+		"fig-1.motion.json": `{"control":"play","frames":[{"set":{}},{"set":{}}]}`,
+	}
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(idea, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := newTestHandler(t, dir)
+	page := get(t, h, "/blog/ideas/walk/").Body.String()
+	for _, want := range []string{`data-motion="/blog/ideas/walk/fig-1.motion.json"`, "/blog/assets/ifig.js?v=", "/blog/assets/motion.js?v="} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	rec := get(t, h, "/blog/ideas/walk/fig-1.motion.json")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "application/json" || !strings.Contains(rec.Body.String(), `"control":"play"`) {
+		t.Errorf("GET fig-1.motion.json = %d %q %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+	}
+	if rec := get(t, h, "/blog/assets/motion.js"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "data-motion") {
+		t.Errorf("GET motion.js = %d", rec.Code)
+	}
+	if list := get(t, h, "/blog/ideas/").Body.String(); !strings.Contains(list, "data-motion") || strings.Contains(list, "assets/motion.js") {
+		t.Error("the list of ideas loads motion.js, or lost the mark the image keeps")
+	}
+	if other := get(t, newTestHandler(t, "testdata/site"), "/blog/ideas/idea-one/").Body.String(); strings.Contains(other, "assets/motion.js") || strings.Contains(other, "assets/ifig.js") {
+		t.Error("an idea without a figure that moves loads the kit")
+	}
+}
+
 func TestRedirects(t *testing.T) {
 	h := newTestHandler(t, "testdata/site")
 	for path, to := range map[string]string{

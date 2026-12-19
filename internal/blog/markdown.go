@@ -444,8 +444,12 @@ func (n *figure) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil
 
 // figures makes a figure of each paragraph of doc that holds only an image
 // with a title, other than a video or a sound. The figure keeps the
-// paragraph's lines, for markLines.
-func figures(doc ast.Node) {
+// paragraph's lines, for markLines. A figure whose image is the drawing
+// of a figure that moves, fig-N.en.svg or fig-N.zh.svg with
+// fig-N.motion.json beside it among links, is marked data-motion with
+// the address of the keyframes, for motion.js to play; it reports
+// whether there is one.
+func figures(doc ast.Node, links map[string]string) bool {
 	var found []*ast.Paragraph
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		p, ok := n.(*ast.Paragraph)
@@ -459,6 +463,7 @@ func figures(doc ast.Node) {
 		}
 		return ast.WalkSkipChildren, nil
 	})
+	moving, marked := motionFigures(links), false
 	for _, p := range found {
 		img := p.FirstChild().(*ast.Image)
 		f := &figure{image: img}
@@ -466,7 +471,32 @@ func figures(doc ast.Node) {
 		p.RemoveChild(p, img)
 		f.AppendChild(f, img)
 		p.Parent().ReplaceChild(p.Parent(), p, f)
+		if m, ok := moving[string(img.Destination)]; ok {
+			f.SetAttributeString("data-motion", []byte(canonical(m)))
+			marked = true
+		}
 	}
+	return marked
+}
+
+var motionFileRe = regexp.MustCompile(`^(fig-\d+)\.motion\.json$`)
+
+// motionFigures returns the addresses of the keyframes of the figures
+// that move among links, by the address of each of their drawings.
+func motionFigures(links map[string]string) map[string]string {
+	out := map[string]string{}
+	for name, addr := range links {
+		m := motionFileRe.FindStringSubmatch(name)
+		if m == nil {
+			continue
+		}
+		for _, lang := range []string{"en", "zh"} {
+			if svg, ok := links[m[1]+"."+lang+".svg"]; ok {
+				out[svg] = addr
+			}
+		}
+	}
+	return out
 }
 
 // figure draws a figure: its image, without the title, inside a link to its
@@ -744,7 +774,7 @@ func render(p *Page, body []byte) error {
 	doc := md.Parser().Parse(text.NewReader(body), parser.WithContext(ctx))
 	doc.SetAttribute(untrustedAttr, untrusted)
 	resolve(doc, p.links)
-	figures(doc)
+	p.HasMotion = figures(doc, p.links)
 	sanitizeUntrusted(doc)
 	if p.lines {
 		markLines(doc, body, shifts)

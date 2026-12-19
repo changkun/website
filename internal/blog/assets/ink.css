@@ -859,6 +859,43 @@ svg { width: 16px; height: 16px; flex: none; }
 
 .ifig-readout { margin-left: auto; color: var(--text-secondary); }
 
+/* ---- Figures that move (motion.js) ----
+ * The drawing of a deep dive's figure, put in place of its image and
+ * played from its keyframes, with a line under it for the label of the
+ * step it shows. The labels share one cell, so the line is as tall as the
+ * longest and the page does not jump as they change. */
+
+.prose figure.motion .motion-stage {
+    max-width: 100%;
+    margin: 1.6em auto 0;
+    cursor: zoom-in;
+}
+
+.motion-stage svg { display: block; width: 100%; height: auto; }
+
+[data-theme="dark"] .idea-augmented .motion-stage svg {
+    filter: invert(1) hue-rotate(180deg);
+}
+
+.motion-steps {
+    display: grid;
+    margin-top: 10px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+.motion-steps > span { grid-area: 1 / 1; visibility: hidden; }
+
+.motion-steps > span.on { visibility: visible; }
+
+.prose figure.motion .ifig-controls { justify-content: center; margin-top: 10px; }
+
+.prose figure.motion .ifig-readout { margin-left: 0; min-width: 3.5em; }
+
+.prose figure.motion figcaption { margin-top: 0.9em; }
+
 /* ---- Article footer ---- */
 
 .article-footer { padding: 16px 0 24px; }

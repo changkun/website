@@ -44,6 +44,7 @@ type Page struct {
 	Plain       string
 	ReadingTime int  // in minutes
 	HasMath     bool // the content has a $ outside code
+	HasMotion   bool // the content has a figure that moves, for motion.js
 
 	// Files are the bundle's other files, by their path in the bundle.
 	Files map[string]string

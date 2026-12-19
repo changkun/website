@@ -85,3 +85,49 @@ func TestOwnerHTML(t *testing.T) {
 		}
 	}
 }
+
+// TestMotionFigures checks that a figure whose drawing has keyframes
+// beside it is marked with their address, in either language, and that
+// other figures, and images that are not figures, are not.
+func TestMotionFigures(t *testing.T) {
+	body := "{{% en %}}\nAn idea.\n\n{{% augmented %}}\n" +
+		"![a walker](fig-1.en.svg \"A walker crosses.\")\n\n" +
+		"![still](fig-2.en.svg \"Two nodes.\")\n\n" +
+		"An inline ![walker](fig-1.en.svg) image.\n" +
+		"{{% /augmented %}}\n{{% /en %}}\n\n" +
+		"{{% zh %}}\n一个想法。\n\n{{% augmented %}}\n" +
+		"![行者](fig-1.zh.svg \"行者走过。\")\n" +
+		"{{% /augmented %}}\n{{% /zh %}}\n"
+	links := map[string]string{}
+	for _, f := range []string{"fig-1.en.svg", "fig-1.zh.svg", "fig-1.motion.json", "fig-2.en.svg", "fig-3.motion.json"} {
+		links[f] = "/ideas/walk/" + f
+	}
+	p := &Page{Section: "ideas", links: links}
+	if err := render(p, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	c := string(p.Content)
+	for _, want := range []string{
+		`<figure data-motion="/blog/ideas/walk/fig-1.motion.json"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.en.svg"><img src="/blog/ideas/walk/fig-1.en.svg" alt="a walker"`,
+		`<figure data-motion="/blog/ideas/walk/fig-1.motion.json"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.zh.svg">`,
+		`<figure><a class="figure-zoom" href="/blog/ideas/walk/fig-2.en.svg">`,
+	} {
+		if !strings.Contains(c, want) {
+			t.Errorf("the page lacks %q:\n%s", want, c)
+		}
+	}
+	if n := strings.Count(c, "data-motion"); n != 2 {
+		t.Errorf("%d figures marked, want 2:\n%s", n, c)
+	}
+	if !p.HasMotion {
+		t.Error("HasMotion = false")
+	}
+
+	still := &Page{Section: "ideas", links: map[string]string{"fig-2.en.svg": "/ideas/walk/fig-2.en.svg", "fig-3.motion.json": "/ideas/walk/fig-3.motion.json"}}
+	if err := render(still, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if still.HasMotion || strings.Contains(string(still.Content), "data-motion") {
+		t.Error("a page without keyframes for its drawings was marked")
+	}
+}

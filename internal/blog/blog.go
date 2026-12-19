@@ -370,6 +370,10 @@ func (h *handler) serveFile(w http.ResponseWriter, r *http.Request, name string)
 		return
 	}
 	http.NewResponseController(w).SetWriteDeadline(time.Time{})
+	if strings.HasSuffix(name, ".json") {
+		// The keyframes of a figure that moves, read by motion.js.
+		w.Header().Set("Content-Type", "application/json")
+	}
 	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
 }
 

@@ -66,12 +66,16 @@
       </aside>
     </footer>
   </article>
-  {{- if .Scripts}}
+  {{- if or .Scripts .HasMotion}}
   {{- /* A post that lists scripts in its front matter gets the figure kit
-         and those scripts, from its own bundle. */}}
+         and those scripts, from its own bundle; a page with a figure that
+         moves gets the kit and motion.js, which plays it. */}}
   <script defer src="{{asset "ifig.js"}}"></script>
   {{- range scripts .}}
   <script defer src="{{.}}"></script>
+  {{- end}}
+  {{- if .HasMotion}}
+  <script defer src="{{asset "motion.js"}}"></script>
   {{- end}}
   {{- end}}
   {{- if $.Rail}}
