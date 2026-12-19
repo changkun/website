@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -205,8 +206,14 @@ func TestLive(t *testing.T) {
 			}
 		case "301":
 			to, _ := url.PathUnescape(rec.Header().Get("Location"))
-			if rec.Code != 301 || to != "/blog"+fields[2] {
-				t.Errorf("GET %s = %d to %s, want 301 to /blog%s", p, rec.Code, to, fields[2])
+			want := "/blog" + fields[2]
+			// A list that has grown since the snapshot has the page that
+			// went to the list then, and the old address goes to it.
+			if grown := pageOf(p); grown != "" && to == grown && get(t, h, grown).Code == 200 {
+				want = grown
+			}
+			if rec.Code != 301 || to != want {
+				t.Errorf("GET %s = %d to %s, want 301 to %s", p, rec.Code, to, want)
 			}
 		case "404":
 			if rec.Code != 404 {
@@ -271,4 +278,18 @@ func TestListen(t *testing.T) {
 	if assetVersions["listen.js"] == "" {
 		t.Error("listen.js is not an asset")
 	}
+}
+
+// pageOf returns the address of the numbered page that p, the old address
+// /p/<n>/ of a list's page, names now, or "" for any other address.
+func pageOf(p string) string {
+	i := strings.LastIndex(p, "/p/")
+	if i < 0 {
+		return ""
+	}
+	n := strings.TrimSuffix(p[i+len("/p/"):], "/")
+	if _, err := strconv.Atoi(n); err != nil || n == "1" {
+		return ""
+	}
+	return p[:i] + "/page/" + n + "/"
 }
