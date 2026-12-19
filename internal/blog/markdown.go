@@ -19,6 +19,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"changkun.de/x/website/internal/ideas"
+
 	"github.com/alecthomas/chroma/v2"
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/lexers"
@@ -430,9 +432,19 @@ func (r *blogRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 // A figure is an image alone in its paragraph that has a title, as in
 // ![two nodes](fig-1.en.svg "How the nodes agree."): it is drawn with its
 // title as a caption under it, and links to its file, which opens large.
+//
+// A drawing of an idea, an image does not draw in the page's font. So on
+// the page itself, though not in lists and feeds, a figure whose image is
+// a drawing of the page's bundle is drawn by writing the drawing into the
+// page, cleaned again by the pipeline's whitelist, with a prefix of its
+// own before its ids.
 type figure struct {
 	ast.BaseBlock
-	image *ast.Image
+	image  *ast.Image
+	svg    []byte // the drawing to write in place of the image, or nil
+	prefix string // before the drawing's ids
+	motion string // the address of the drawing's keyframes, if it moves
+	inline bool   // write svg rather than the image
 }
 
 // KindFigure is the kind of a figure.
@@ -442,14 +454,14 @@ func (n *figure) Kind() ast.NodeKind { return KindFigure }
 
 func (n *figure) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// figures makes a figure of each paragraph of doc that holds only an image
-// with a title, other than a video or a sound. The figure keeps the
-// paragraph's lines, for markLines. A figure whose image is the drawing
-// of a figure that moves, fig-N.en.svg or fig-N.zh.svg with
-// fig-N.motion.json beside it among links, is marked data-motion with
-// the address of the keyframes, for motion.js to play; it reports
-// whether there is one.
-func figures(doc ast.Node, links map[string]string) bool {
+// figures makes a figure of each paragraph of doc, parsed from src, that
+// holds only an image with a title, other than a video or a sound, and
+// returns them. The figure keeps the paragraph's lines, for markLines. A
+// figure whose image is a drawing of the bundle, fig-N.en.svg or
+// fig-N.zh.svg among links, holds the drawing read returns, when the
+// whitelist takes it, and if fig-N.motion.json is among links too, the
+// address of those keyframes, for motion.js to play.
+func figures(doc ast.Node, src []byte, links map[string]string, read func(name string) ([]byte, error)) []*figure {
 	var found []*ast.Paragraph
 	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		p, ok := n.(*ast.Paragraph)
@@ -463,7 +475,11 @@ func figures(doc ast.Node, links map[string]string) bool {
 		}
 		return ast.WalkSkipChildren, nil
 	})
-	moving, marked := motionFigures(links), false
+	moving, names := motionFigures(links), map[string]string{}
+	for name, addr := range links {
+		names[addr] = name
+	}
+	var figs []*figure
 	for _, p := range found {
 		img := p.FirstChild().(*ast.Image)
 		f := &figure{image: img}
@@ -471,15 +487,30 @@ func figures(doc ast.Node, links map[string]string) bool {
 		p.RemoveChild(p, img)
 		f.AppendChild(f, img)
 		p.Parent().ReplaceChild(p.Parent(), p, f)
-		if m, ok := moving[string(img.Destination)]; ok {
-			f.SetAttributeString("data-motion", []byte(canonical(m)))
-			marked = true
+		figs = append(figs, f)
+		name := names[string(img.Destination)]
+		if !drawingFileRe.MatchString(name) || read == nil {
+			continue
 		}
+		b, err := read(name)
+		if err != nil {
+			continue
+		}
+		prefix := "svg" + strconv.Itoa(len(figs)) + "-"
+		if f.svg, err = ideas.InlineSVG(b, prefix, string(plainText(img, src))); err != nil {
+			f.svg = nil
+			continue
+		}
+		f.prefix = prefix
+		f.motion = moving[string(img.Destination)]
 	}
-	return marked
+	return figs
 }
 
-var motionFileRe = regexp.MustCompile(`^(fig-\d+)\.motion\.json$`)
+var (
+	drawingFileRe = regexp.MustCompile(`^fig-\d+\.(en|zh)\.svg$`)
+	motionFileRe  = regexp.MustCompile(`^(fig-\d+)\.motion\.json$`)
+)
 
 // motionFigures returns the addresses of the keyframes of the figures
 // that move among links, by the address of each of their drawings.
@@ -499,23 +530,35 @@ func motionFigures(links map[string]string) map[string]string {
 	return out
 }
 
-// figure draws a figure: its image, without the title, inside a link to its
-// file, and the title as a caption.
+// figure draws a figure: its image, or its drawing, without the title,
+// inside a link to its file, and the title as a caption. A drawing that
+// moves is marked with the address of its keyframes and the prefix of its
+// ids, for motion.js.
 func (r *blogRenderer) figure(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if !entering {
 		return ast.WalkContinue, nil
 	}
 	n := node.(*figure)
 	dest := gohtml.EscapeString(canonical(string(n.image.Destination)))
+	inline := n.inline && n.svg != nil
 	w.WriteString("<figure")
+	if inline && n.motion != "" {
+		w.WriteString(` data-motion="` + gohtml.EscapeString(canonical(n.motion)) + `" data-prefix="` + n.prefix + `"`)
+	}
 	html.RenderAttributes(w, n, nil)
 	w.WriteString(`><a class="figure-zoom" href="`)
 	w.WriteString(dest)
-	w.WriteString(`"><img src="`)
-	w.WriteString(dest)
-	w.WriteString(`" alt="`)
-	w.Write(util.EscapeHTML(plainText(n.image, src)))
-	w.WriteString(`" loading="lazy" decoding="async"></a><figcaption>`)
+	w.WriteString(`">`)
+	if inline {
+		w.Write(n.svg)
+	} else {
+		w.WriteString(`<img src="`)
+		w.WriteString(dest)
+		w.WriteString(`" alt="`)
+		w.Write(util.EscapeHTML(plainText(n.image, src)))
+		w.WriteString(`" loading="lazy" decoding="async">`)
+	}
+	w.WriteString(`</a><figcaption>`)
 	w.Write(util.EscapeHTML(bytes.TrimSpace(n.image.Title)))
 	w.WriteString("</figcaption></figure>\n")
 	return ast.WalkSkipChildren, nil
@@ -774,7 +817,7 @@ func render(p *Page, body []byte) error {
 	doc := md.Parser().Parse(text.NewReader(body), parser.WithContext(ctx))
 	doc.SetAttribute(untrustedAttr, untrusted)
 	resolve(doc, p.links)
-	p.HasMotion = figures(doc, p.links)
+	figs := figures(doc, body, p.links, p.read)
 	sanitizeUntrusted(doc)
 	if p.lines {
 		markLines(doc, body, shifts)
@@ -791,6 +834,23 @@ func render(p *Page, body []byte) error {
 		p.Truncated = len(bytes.TrimSpace(content)) > len(bytes.TrimSpace(summary))
 	}
 	p.Content = template.HTML(content)
+	// The page itself, again, with the drawings written in.
+	p.Article, p.HasMotion = p.Content, false
+	if slices.ContainsFunc(figs, func(f *figure) bool { return f.svg != nil }) {
+		for _, f := range figs {
+			f.inline = true
+			p.HasMotion = p.HasMotion || f.svg != nil && f.motion != ""
+		}
+		var article bytes.Buffer
+		if err := md.Renderer().Render(&article, body, doc); err != nil {
+			return err
+		}
+		b := article.Bytes()
+		if divider {
+			_, b = splitSummary(b)
+		}
+		p.Article = template.HTML(b)
+	}
 	p.TOC = toc(doc, body)
 	p.Plain = stripHTML(string(content))
 	words := strings.Fields(p.Plain)

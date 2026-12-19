@@ -10,7 +10,9 @@
 // stays sharp at any zoom. It keeps the filter the page gives it, which
 // turns the drawings of the deep dives light on the dark theme. A figure's
 // image sits in a link to its file, which still opens the file with a
-// modifier key, and is all a reader without script gets.
+// modifier key, and is all a reader without script gets. A figure whose
+// drawing is written into the page opens as a copy of that drawing, so it
+// keeps the page's font, and a drawing that moves opens as it is.
 (function () {
   'use strict';
   var MAX = 8;        // the largest zoom, over the size that fits the screen
@@ -19,6 +21,7 @@
   var DOUBLE = 300;   // milliseconds between the taps of a double tap
 
   var box, img, caption, closer, opener;
+  var pic;            // what the view shows: img, or a copy of a drawing
   var fitW, fitH;     // the image's size at a zoom of 1
   var scale, x, y;    // the zoom, and where the image's top left corner is
   var pointers = {};  // the fingers or mouse on the image, by pointer id
@@ -38,7 +41,7 @@
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.hidden = true;
-    img = make('img', 'zoom-image', box);
+    img = pic = make('img', 'zoom-image', box);
     img.setAttribute('draggable', 'false');
     caption = make('p', 'zoom-caption', box);
     closer = make('button', 'zoom-close', box);
@@ -66,12 +69,16 @@
   // events after a press go to the box, which captures the pointer, so
   // their target does not say.
   function over(px, py) {
-    var r = img.getBoundingClientRect();
+    var r = pic.getBoundingClientRect();
     return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom;
   }
 
-  // zoomable says whether a click on node should open an image, and which.
+  // zoomable says whether a click on node should open an image or a
+  // figure's drawing, and which.
   function zoomable(node) {
+    var link = node.closest && node.closest('.prose a.figure-zoom');
+    var drawing = link && link.firstElementChild;
+    if (drawing && drawing.localName === 'svg') return drawing;
     var im = node.closest && node.closest('.prose img');
     if (!im || im.hasAttribute('data-ifig') || im.closest('.ifig')) return null;
     var link = im.closest('a');
@@ -87,12 +94,22 @@
     var cap = fig && fig.querySelector('figcaption');
     caption.textContent = cap ? cap.textContent : '';
     caption.hidden = !caption.textContent;
-    img.alt = from.alt;
-    img.style.filter = getComputedStyle(from).filter;
-    box.setAttribute('aria-label', from.alt || caption.textContent || 'Image');
+    var alt = from.localName === 'svg' ? from.getAttribute('aria-label') || '' : from.alt;
+    box.setAttribute('aria-label', alt || caption.textContent || 'Image');
     box.hidden = false;
-    img.src = from.currentSrc || from.src;
-    if (img.complete) fit();
+    if (from.localName === 'svg') {
+      pic = from.cloneNode(true);
+      pic.setAttribute('class', 'zoom-image');
+      box.insertBefore(pic, caption);
+      img.hidden = true;
+    } else {
+      pic = img;
+      img.hidden = false;
+      img.alt = alt;
+      img.src = from.currentSrc || from.src;
+    }
+    pic.style.filter = getComputedStyle(from).filter;
+    if (pic !== img || img.complete) fit();
     document.addEventListener('keydown', key);
     closer.focus({ preventScroll: true });
   }
@@ -100,6 +117,8 @@
   function close() {
     box.hidden = true;
     img.removeAttribute('src');
+    if (pic !== img) box.removeChild(pic);
+    pic = img;
     pointers = {};
     gesture = null;
     document.removeEventListener('keydown', key);
@@ -114,11 +133,13 @@
   // fit sizes the image to the screen at a zoom of 1, centred. A drawing
   // may grow past its own size; a photo only up to it.
   function fit() {
-    var w = img.naturalWidth || 560, h = img.naturalHeight || 360;
+    var drawn = pic !== img;
+    var w = (drawn ? parseFloat(pic.getAttribute('width')) : img.naturalWidth) || 560;
+    var h = (drawn ? parseFloat(pic.getAttribute('height')) : img.naturalHeight) || 360;
     var room = caption.hidden ? 0 : caption.offsetHeight + 8;
     var maxW = window.innerWidth - 2 * PAD, maxH = window.innerHeight - 2 * PAD - room;
     var k = Math.min(maxW / w, maxH / h);
-    if (!/\.svg(?:[?#]|$)/i.test(img.src)) k = Math.min(k, 1);
+    if (!drawn && !/\.svg(?:[?#]|$)/i.test(img.src)) k = Math.min(k, 1);
     fitW = w * k;
     fitH = h * k;
     scale = 1;
@@ -135,9 +156,9 @@
     x = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, x));
     if (h > vh) y = Math.min(0, Math.max(vh - h, y));
     else if (scale > 1) y = (vh - h) / 2;
-    img.style.width = w + 'px';
-    img.style.height = h + 'px';
-    img.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    pic.style.width = w + 'px';
+    pic.style.height = h + 'px';
+    pic.style.transform = 'translate(' + x + 'px,' + y + 'px)';
     box.classList.toggle('zoomed', scale > 1);
   }
 

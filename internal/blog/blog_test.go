@@ -119,7 +119,7 @@ func TestMotionPage(t *testing.T) {
 	}
 	h := newTestHandler(t, dir)
 	page := get(t, h, "/blog/ideas/walk/").Body.String()
-	for _, want := range []string{`data-motion="/blog/ideas/walk/fig-1.motion.json"`, "/blog/assets/ifig.js?v=", "/blog/assets/motion.js?v="} {
+	for _, want := range []string{`data-motion="/blog/ideas/walk/fig-1.motion.json" data-prefix="svg1-"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.en.svg"><svg `, "/blog/assets/ifig.js?v=", "/blog/assets/motion.js?v="} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page lacks %q", want)
 		}
@@ -131,8 +131,13 @@ func TestMotionPage(t *testing.T) {
 	if rec := get(t, h, "/blog/assets/motion.js"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "data-motion") {
 		t.Errorf("GET motion.js = %d", rec.Code)
 	}
-	if list := get(t, h, "/blog/ideas/").Body.String(); !strings.Contains(list, "data-motion") || strings.Contains(list, "assets/motion.js") {
-		t.Error("the list of ideas loads motion.js, or lost the mark the image keeps")
+	for _, list := range []string{"/blog/ideas/", "/blog/", "/blog/index.xml"} {
+		if b := get(t, h, list).Body.String(); strings.Contains(b, "data-motion") || strings.Contains(b, "svg xmlns") || strings.Contains(b, "assets/motion.js") {
+			t.Errorf("%s holds a drawing written in, or loads motion.js", list)
+		}
+	}
+	if list := get(t, h, "/blog/ideas/").Body.String(); !strings.Contains(list, `<img src="/blog/ideas/walk/fig-1.en.svg"`) {
+		t.Error("the list of ideas lost the figure's image")
 	}
 	if other := get(t, newTestHandler(t, "testdata/site"), "/blog/ideas/idea-one/").Body.String(); strings.Contains(other, "assets/motion.js") || strings.Contains(other, "assets/ifig.js") {
 		t.Error("an idea without a figure that moves loads the kit")

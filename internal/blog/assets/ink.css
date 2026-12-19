@@ -658,10 +658,39 @@ svg { width: 16px; height: 16px; flex: none; }
 .prose a:not(.figure-zoom) img { cursor: pointer; }
 .prose a.figure-zoom { display: block; text-decoration: none; }
 
+/* A figure's drawing written into the page sits and sizes as its image
+ * would; the link holds the image's margins, in the text's em, as the
+ * drawing's own em is reset below. Its text is set in the page's font;
+ * what else text inherits is reset to what the drawing has in an image,
+ * so it draws the same. */
+.prose a.figure-zoom:has(> svg) { margin: 1.6em 0; }
+
+.prose a.figure-zoom > svg {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    margin: 0 auto;
+    cursor: zoom-in;
+}
+
+.prose a.figure-zoom > svg,
+.zoom svg.zoom-image {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: normal;
+    letter-spacing: normal;
+    word-spacing: normal;
+    color: #000;
+}
+
 /* The drawings of a deep dive have dark ink on no background. On the dark
  * theme they are inverted, with the hue turned back, so the ink is light
  * and the accents keep their colours. */
-[data-theme="dark"] .idea-augmented img[src*="/fig-"][src$=".svg"] {
+[data-theme="dark"] .idea-augmented img[src*="/fig-"][src$=".svg"],
+[data-theme="dark"] .idea-augmented a.figure-zoom > svg {
     filter: invert(1) hue-rotate(180deg);
 }
 

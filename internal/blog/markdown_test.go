@@ -5,8 +5,10 @@
 package blog
 
 import (
+	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // TestDeepDiveHTML checks that HTML in the deep dive of an idea, which a
@@ -86,48 +88,94 @@ func TestOwnerHTML(t *testing.T) {
 	}
 }
 
-// TestMotionFigures checks that a figure whose drawing has keyframes
-// beside it is marked with their address, in either language, and that
-// other figures, and images that are not figures, are not.
-func TestMotionFigures(t *testing.T) {
+// TestInlineFigures checks that the page itself, though not its lists
+// and feeds, writes in the drawings of its bundle's figures, each with ids
+// of its own, cleaned by the whitelist, and marks those that move.
+func TestInlineFigures(t *testing.T) {
 	body := "{{% en %}}\nAn idea.\n\n{{% augmented %}}\n" +
 		"![a walker](fig-1.en.svg \"A walker crosses.\")\n\n" +
 		"![still](fig-2.en.svg \"Two nodes.\")\n\n" +
+		"![bad](fig-3.en.svg \"A drawing the whitelist refuses.\")\n\n" +
+		"![other](diagram.svg \"Not a figure of the pipeline.\")\n\n" +
 		"An inline ![walker](fig-1.en.svg) image.\n" +
 		"{{% /augmented %}}\n{{% /en %}}\n\n" +
 		"{{% zh %}}\n一个想法。\n\n{{% augmented %}}\n" +
 		"![行者](fig-1.zh.svg \"行者走过。\")\n" +
 		"{{% /augmented %}}\n{{% /zh %}}\n"
-	links := map[string]string{}
-	for _, f := range []string{"fig-1.en.svg", "fig-1.zh.svg", "fig-1.motion.json", "fig-2.en.svg", "fig-3.motion.json"} {
-		links[f] = "/ideas/walk/" + f
+	drawing := func(label string) string {
+		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" font-family="Inter"><defs><marker id="arrow"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>` +
+			`<path d="M20 20 H200" marker-end="url(#arrow)"/><text x="10" y="40">` + label + `</text></svg>`
 	}
-	p := &Page{Section: "ideas", links: links}
+	root := fstest.MapFS{}
+	files := map[string]string{
+		"fig-1.en.svg": drawing("Walker"), "fig-1.zh.svg": drawing("行者标签"), "fig-2.en.svg": drawing("Node"),
+		"fig-3.en.svg":      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><rect width="5" height="5" onclick="alert(1)"/></svg>`,
+		"diagram.svg":       drawing("Other"),
+		"fig-1.motion.json": `{"control":"play","frames":[{"set":{}},{"set":{}}]}`,
+	}
+	page := func(names ...string) *Page {
+		p := &Page{Section: "ideas", root: root, Files: map[string]string{}, links: map[string]string{}}
+		for _, name := range names {
+			root["ideas/walk/"+name] = &fstest.MapFile{Data: []byte(files[name])}
+			p.Files[name] = "ideas/walk/" + name
+			p.links[name] = "/ideas/walk/" + name
+		}
+		return p
+	}
+	p := page("fig-1.en.svg", "fig-1.zh.svg", "fig-1.motion.json", "fig-2.en.svg", "fig-3.en.svg", "diagram.svg")
 	if err := render(p, []byte(body)); err != nil {
 		t.Fatal(err)
 	}
-	c := string(p.Content)
+	c, a := string(p.Content), string(p.Article)
+	if strings.Contains(c, "<svg") || strings.Contains(c, "data-motion") || strings.Count(c, "<img") != 6 {
+		t.Errorf("the content for lists and feeds does not keep the images:\n%s", c)
+	}
 	for _, want := range []string{
-		`<figure data-motion="/blog/ideas/walk/fig-1.motion.json"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.en.svg"><img src="/blog/ideas/walk/fig-1.en.svg" alt="a walker"`,
-		`<figure data-motion="/blog/ideas/walk/fig-1.motion.json"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.zh.svg">`,
-		`<figure><a class="figure-zoom" href="/blog/ideas/walk/fig-2.en.svg">`,
+		`<figure data-motion="/blog/ideas/walk/fig-1.motion.json" data-prefix="svg1-"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.en.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="560" height="300" role="img" aria-label="a walker"><defs><marker id="svg1-arrow">`,
+		`marker-end="url(#svg1-arrow)"`,
+		`<figure><a class="figure-zoom" href="/blog/ideas/walk/fig-2.en.svg"><svg `,
+		`<figure><a class="figure-zoom" href="/blog/ideas/walk/fig-3.en.svg"><img src="/blog/ideas/walk/fig-3.en.svg" alt="bad"`,
+		`<figure><a class="figure-zoom" href="/blog/ideas/walk/diagram.svg"><img `,
+		`An inline <img src="/blog/ideas/walk/fig-1.en.svg"`,
+		`data-prefix="svg5-"><a class="figure-zoom" href="/blog/ideas/walk/fig-1.zh.svg"><svg `,
+		`</svg></a><figcaption>A walker crosses.</figcaption></figure>`,
 	} {
-		if !strings.Contains(c, want) {
-			t.Errorf("the page lacks %q:\n%s", want, c)
+		if !strings.Contains(a, want) {
+			t.Errorf("the page lacks %q:\n%s", want, a)
 		}
 	}
-	if n := strings.Count(c, "data-motion"); n != 2 {
-		t.Errorf("%d figures marked, want 2:\n%s", n, c)
+	ids := regexp.MustCompile(`id="(svg\d+-arrow)"`).FindAllStringSubmatch(a, -1)
+	seen := map[string]bool{}
+	for _, m := range ids {
+		seen[m[1]] = true
 	}
-	if !p.HasMotion {
-		t.Error("HasMotion = false")
+	if len(ids) != 3 || len(seen) != 3 {
+		t.Errorf("the three drawings do not have ids of their own: %v", ids)
+	}
+	if strings.Contains(a, "onclick") || strings.Contains(a, "font-family") || strings.Contains(a, `"#arrow"`) || strings.Contains(a, "(#arrow)") {
+		t.Errorf("a drawing was written in uncleaned:\n%s", a)
+	}
+	if strings.Count(a, "data-motion") != 2 || !p.HasMotion {
+		t.Errorf("HasMotion = %v; the drawings that move are not both marked:\n%s", p.HasMotion, a)
+	}
+	if strings.Contains(p.Plain, "Walker") || strings.Contains(p.Plain, "行者标签") {
+		t.Errorf("the plain text holds a drawing's labels: %s", p.Plain)
 	}
 
-	still := &Page{Section: "ideas", links: map[string]string{"fig-2.en.svg": "/ideas/walk/fig-2.en.svg", "fig-3.motion.json": "/ideas/walk/fig-3.motion.json"}}
+	still := page("fig-2.en.svg", "fig-3.motion.json")
 	if err := render(still, []byte(body)); err != nil {
 		t.Fatal(err)
 	}
-	if still.HasMotion || strings.Contains(string(still.Content), "data-motion") {
-		t.Error("a page without keyframes for its drawings was marked")
+	if still.HasMotion || strings.Contains(string(still.Article), "data-motion") || !strings.Contains(string(still.Article), "<svg") {
+		t.Errorf("a page without keyframes for its drawings was marked, or lost its drawing:\n%s", still.Article)
+	}
+	// A page whose files are not on disk, as the editor's preview, keeps
+	// its images.
+	preview := &Page{Section: "ideas", links: map[string]string{"fig-1.en.svg": "/new/files/abc/fig-1.en.svg", "fig-1.motion.json": "/new/files/def/fig-1.motion.json"}}
+	if err := render(preview, []byte(body)); err != nil {
+		t.Fatal(err)
+	}
+	if preview.Article != preview.Content || preview.HasMotion || strings.Contains(string(preview.Article), "<svg") {
+		t.Errorf("a page without its files wrote in a drawing:\n%s", preview.Article)
 	}
 }

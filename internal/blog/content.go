@@ -37,7 +37,8 @@ type Page struct {
 	HasTOC         bool     // the front matter sets toc, to any value
 	Scripts        []string // files of the bundle to load as scripts
 
-	Content     template.HTML
+	Content     template.HTML // for lists and feeds: figures show their images
+	Article     template.HTML // for the page itself: figures may hold their drawings
 	TOC         template.HTML // the table of contents, empty without h2 or h3
 	Summary     template.HTML
 	Truncated   bool // the summary is not the whole content
@@ -52,6 +53,9 @@ type Page struct {
 	// links are the addresses below the blog of the files that the
 	// markdown may name by a relative path, by that path.
 	links map[string]string
+
+	// root is the content folder the bundle's Files are in, or nil.
+	root fs.FS
 
 	// lines, for the editor's preview, has each block of the body say
 	// the line of the markdown it starts on, so the preview can scroll
@@ -253,6 +257,7 @@ func newPage(root fs.FS, name string, src []byte) (*Page, error) {
 		p.Path = "/" + p.Bundle + "/"
 	}
 	if p.Bundle != "" {
+		p.root = root
 		p.Files = make(map[string]string)
 		p.links = make(map[string]string)
 		err := fs.WalkDir(root, p.Bundle, func(f string, d fs.DirEntry, err error) error {
@@ -276,6 +281,15 @@ func newPage(root fs.FS, name string, src []byte) (*Page, error) {
 	}
 	p.body = body
 	return p, nil
+}
+
+// read returns the bundle's file name, a path in the bundle.
+func (p *Page) read(name string) ([]byte, error) {
+	f, ok := p.Files[name]
+	if !ok || p.root == nil {
+		return nil, fs.ErrNotExist
+	}
+	return fs.ReadFile(p.root, f)
 }
 
 // sortPages sorts pages as Hugo does by default: newest first, then by
