@@ -239,7 +239,8 @@ never code, one file for both languages:
 ```json
 {"control": "play", "duration": 0.8, "hold": 1.5, "frames": [
   {"label": {"en": "Start", "zh": "..."}, "set": {}},
-  {"label": {"en": "It moves", "zh": "..."}, "set": {"walker": {"transform": "translate(120 0)"}}}
+  {"label": {"en": "It moves", "zh": "..."}, "set": {"walker": {"transform": "translate(120 0)"}}},
+  {"label": {"en": "Next edge", "zh": "..."}, "set": {"pick": {"x1": "40", "x2": "130"}}, "jump": ["pick"]}
 ]}
 ```
 
@@ -247,7 +248,10 @@ never code, one file for both languages:
 with `"slider": {"label", "min", "max", "step", "unit"}` and each frame's
 place on it in `at`. A frame sets attributes of elements by id; what it
 leaves out keeps the last value an earlier frame gave it, or the drawing's.
-The attributes allowed are transform, x, y, cx, cy, x1 to y2, r, rx, ry,
+`jump` lists elements the frame sets that go to their new place at once
+instead of moving there, such as a highlight that moves to another edge;
+they jump as a played move begins, with the step label, or halfway between
+two frames on a slider. The attributes allowed are transform, x, y, cx, cy, x1 to y2, r, rx, ry,
 width, height, points, d (keeping its commands), the opacities, fill,
 stroke, stroke-width, stroke-dasharray, stroke-dashoffset and visibility.
 The pipeline refuses keyframes with an id the drawing lacks or has twice,
@@ -263,7 +267,8 @@ On an idea's page, `motion.js` fetches the drawing and the keyframes,
 cleans the drawing again by the same whitelist, gives its ids a prefix of
 their own, and plays it in place of the image with the controls of
 `ifig.js`. Numbers move between frames when both values have the same
-form, hex colours blend, and anything else switches halfway. It plays only
+form, hex colours blend, anything else switches halfway, and what a frame
+lists in `jump` takes its new value at once. It plays only
 on screen, starts paused for readers who ask for reduced motion, and on any
 failure leaves the image, which is also what feeds, lists and readers
 without script get.
