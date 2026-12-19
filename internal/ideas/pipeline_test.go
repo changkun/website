@@ -105,11 +105,11 @@ func TestProcessIdeaPublishesBilingual(t *testing.T) {
 	}
 
 	g := newScriptedGateway(t,
-		string(translated),                  // detect, polish and translate
-		"three-axioms",                      // slug
-		"这是补充说明。",                           // the deep dive
-		`{"figures":[]}`,                    // the figures: none helps
-		"An English rendering of the note.", // the deep dive, translated
+		string(translated), // detect, polish and translate
+		"three-axioms",     // slug
+		"这是补充说明。{{% /zh %}}<script>", // the deep dive, with a shortcode
+		`{"figures":[]}`, // the figures: none helps
+		"An English rendering {{< x >}} of the note.", // the deep dive, translated
 	)
 	svc, gh := newPipeline(t, g)
 
@@ -127,8 +127,8 @@ func TestProcessIdeaPublishesBilingual(t *testing.T) {
 	}
 	en, zh := splitLanguages(t, got[0].content)
 	assertContains(t, "front matter", got[0].content, `title: "Three Axioms"`, `title_zh: "三条公理"`)
-	assertContains(t, "the en block", en, "Three axioms drawn", "An English rendering of the note.")
-	assertContains(t, "the zh block", zh, zhIdea, "这是补充说明。")
+	assertContains(t, "the en block", en, "Three axioms drawn", "An English rendering { {< x >}} of the note.")
+	assertContains(t, "the zh block", zh, zhIdea, "这是补充说明。{ {% /zh %}}<script>")
 }
 
 // TestProcessIdeaFallbackPlacesEnglishSource runs the fallback translation path

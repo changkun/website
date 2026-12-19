@@ -164,6 +164,7 @@ func (s *Service) augment(ctx context.Context, lang, title, enriched string, tak
 	if source == "" {
 		return bilingual{}, nil
 	}
+	source = defuseShortcodes(source)
 
 	figs := s.figures(ctx, lang, title, enriched, source, taken)
 	atts, err := s.storeFigures(ctx, figs)
@@ -181,10 +182,20 @@ func (s *Service) augment(ctx context.Context, lang, title, enriched string, tak
 		translated = ""
 	}
 	if translated != "" {
-		translated = keepFigures(translated, figs, target)
+		translated = keepFigures(defuseShortcodes(translated), figs, target)
 	}
 	dd := inLang(lang, source, translated)
 	return dd, shownIn(atts, dd)
+}
+
+// shortcodeRe matches what opens one of the blog's shortcodes, {{% or {{<.
+var shortcodeRe = regexp.MustCompile(`\{\{(\s*[%<])`)
+
+// defuseShortcodes breaks each shortcode in s, a text a model wrote, so
+// that a deep dive cannot end its own block, or the idea's, and have the
+// rest of it rendered as the owner's text.
+func defuseShortcodes(s string) string {
+	return shortcodeRe.ReplaceAllString(s, "{ {$1")
 }
 
 // Limits on what linked pages add to a prompt.
