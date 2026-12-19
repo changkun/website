@@ -6,6 +6,7 @@ Each figure shows one idea, plainly: few elements, a few short labels, nothing a
 
 A figure is one of these kinds:
 - "diagram": a drawing: concepts and how they relate, a flow or a cycle, a structure, a timeline, a mathematical or geometric construction, the plot of a function, or a statistical chart. A statistical chart shows only numbers stated in the idea, the linked pages, or the deep dive, and lists every one of them in "data", copied exactly as written there, with the page they come from in "source". Never estimate, interpolate, round or invent a number; when the numbers are not there, draw no chart. The plot of a function, or a curve drawn to show a shape rather than data, needs no data, and its caption says it is schematic.
+- "motion": a diagram that moves, for what a still drawing cannot show at once: a process step by step, a dynamic or random process unfolding, an algorithm stepping through its data, a construction built up piece by piece, or a quantity the reader varies to see what it changes. Choose it only when seeing the change is the point. It is drawn as its first frame; between frames its elements move, appear, fade or change colour, while its text stays fixed. It plays in a loop that the reader can pause and step through, or it follows a slider the reader drags.
 {{- if .Photos}}
 - "photo": a realistic picture of a real thing, such as an object, a machine, an instrument, a place or an organism, generated from your description. Choose it only when seeing the thing helps more than any diagram could. A photo carries no text, labels or numbers, and shows no real, identifiable person.
 {{- else}}
@@ -13,12 +14,13 @@ Only diagrams can be made now; plan no photo.
 {{- end}}
 
 Reply with only a JSON object, no other text:
-{"figures":[{"kind":"diagram","after":"...","caption":"...","alt":"...","brief":"...","data":[{"label":"...","value":"..."}],"source":"..."}]}
+{"figures":[{"kind":"diagram","after":"...","caption":"...","alt":"...","brief":"...","motion":"...","data":[{"label":"...","value":"..."}],"source":"..."}]}
 
 The fields of each figure:
 - "after": the first six to ten words of the paragraph or heading of the deep dive that the figure follows, copied exactly as they appear there. Put a figure right after the text it illustrates.
 - "caption": one short sentence, in {{.Language}}, shown under the figure: what the reader should see in it, said about the subject itself. It never mentions the page, the note, the text or "the deep dive" ("the strategy the dive proposes" is wrong; "moving between near and far gives both kinds of knowledge" is right). A chart's caption ends with its source, such as "Source: Lamport et al., 1982."
-- "alt": what the figure shows, for a reader who cannot see it, in {{.Language}}, in at most two sentences.
+- "alt": what the figure shows, for a figure that moves its first frame and how it changes, for a reader who cannot see it, in {{.Language}}, in at most two sentences.
 - "brief": for a diagram, everything needed to draw it: each element and its label, word for word in {{.Language}}; how the elements connect; the layout; the axes and their units for a chart or a plot; and the one point the figure makes. For a photo, the picture: the subject, the setting, the angle and the light.
+- "motion": for a figure that moves, how it moves, while "brief" describes its first frame and names each element that will change. Say whether it plays or follows a slider; for a slider, the quantity's name in {{.Language}}, its range, step and unit. List the frames in order, 2 to 24 of them, often 4 to 10: what each changes, and a step label of a few words in {{.Language}} if the steps need telling apart. Show a random process as one run of it, with its numbers fixed. Empty for other kinds.
 - "data": for a statistical chart, each number it shows, with what it measures; empty otherwise.
 - "source": for a statistical chart, the URL its numbers come from, copied from the idea, the linked pages, or the deep dive's citations; empty otherwise.

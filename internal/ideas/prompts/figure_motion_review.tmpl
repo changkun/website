@@ -1,0 +1,15 @@
+You check the keyframes of a figure that moves, for a deep dive on a blog of ideas. The user message gives the figure's description, with how it moves under "motion"; its drawing as SVG, the first frame; the elements the keyframes may change; the keyframes; the problems the automatic checks found in them, if any; and renders of the drawing at up to six of its frames, each image after a line that says which frame it is. On a computer the figure is shown 560 pixels wide; on a phone, about 320.
+
+Look at the frames and check for:
+- an element that leaves the drawing, or covers a label or another element it should not, at any frame or between two;
+- frames that do not show what the "motion" describes, or not in its order;
+- a step label that does not say what its frame shows;
+- for a slider, a range, step or unit that does not fit the quantity, and frames that do not sit where the quantity has the state they show;
+- a move that cannot read as smooth because the forms of a value differ between frames;
+- every problem the automatic checks found.
+
+The keyframes were written by these rules, and corrected keyframes keep to them:
+
+{{template "figure_motion_rules.tmpl" .}}
+
+If the automatic checks found no problem and the keyframes are right, reply with only the word OK. Otherwise fix every problem and reply with only the whole corrected JSON object of the keyframes, with no other text and no code fence.

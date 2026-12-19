@@ -22,26 +22,31 @@ import (
 // The figures step runs after the deep dive is written. One call plans up
 // to three figures for it; each diagram is drawn as SVG, checked against a
 // whitelist, and shown to the model as a render to correct; each photo is
-// made by OpenAI's Image API; one call translates the figures' texts, and
-// another those that came back missing; and each translated drawing is
-// shown to the model as a render to proofread its labels. A figure never
-// stops an idea from publishing: a failure drops the figure, or all of
-// them, and the idea publishes without.
+// made by OpenAI's Image API. A figure that moves is drawn and reviewed as
+// a diagram, its first frame; then the model writes keyframes over it, and
+// reviews them from renders of its frames. One call translates the
+// figures' texts, and another those that came back missing; and each
+// translated drawing is shown to the model as a render to proofread its
+// labels. A figure never stops an idea from publishing: a failure drops
+// the figure, or all of them, or its motion, and the idea publishes
+// without.
 
 // Limits of the figures step. figuresTimeout covers its calls one after
 // another: the plan (3 minutes), a drawing (4) and its review (4), the
-// two calls that translate the texts (2 each) and the proofreading (3).
+// keyframes (3) and their review (4), the two calls that translate the
+// texts (2 each) and the proofreading (3).
 const (
 	maxFigures     = 3
-	figuresTimeout = 18 * time.Minute
+	figuresTimeout = 25 * time.Minute
 	reviewWidth    = 1120 // pixels, twice the width a figure shows at on a computer
 	maxCaption     = 200  // runes
 	maxAlt         = 400  // runes
 )
 
-// Kinds of figure.
+// Kinds of figure. A figure that moves is a diagram with keyframes.
 const (
 	kindDiagram = "diagram"
+	kindMotion  = "motion"
 	kindPhoto   = "photo"
 )
 
@@ -56,6 +61,7 @@ type figureSpec struct {
 	Caption string  `json:"caption"`
 	Alt     string  `json:"alt"`
 	Brief   string  `json:"brief"`
+	Motion  string  `json:"motion,omitempty"`
 	Data    []datum `json:"data,omitempty"`
 	Source  string  `json:"source,omitempty"`
 }
@@ -94,6 +100,11 @@ type figure struct {
 	caption bilingual // shown under it
 	alt     bilingual // for a reader who cannot see it
 	files   map[string][]byte
+
+	// A figure that moves has keyframes over its drawing, or none when
+	// they failed, and it shows as a still diagram.
+	motion      *motion
+	motionDraft []byte // the keyframes as first written, before their review
 }
 
 // name is the file that shows f in lang. A diagram has a file for each
@@ -103,6 +114,12 @@ func (f *figure) name(lang string) string {
 		return fmt.Sprintf("fig-%d.webp", f.n)
 	}
 	return fmt.Sprintf("fig-%d.%s.svg", f.n, lang)
+}
+
+// motionName is the file of the keyframes of f, if it moves, for both
+// languages.
+func (f *figure) motionName() string {
+	return fmt.Sprintf("fig-%d.motion.json", f.n)
 }
 
 // markdown is the image that shows f in lang, with its caption as the
@@ -174,6 +191,10 @@ func (s *Service) checkPlan(specs []figureSpec, known string) []figureSpec {
 		f.After = strings.TrimSpace(f.After)
 		f.Brief = strings.TrimSpace(f.Brief)
 		f.Source = strings.TrimSpace(f.Source)
+		f.Motion = strings.TrimSpace(f.Motion)
+		if f.Kind != kindMotion {
+			f.Motion = ""
+		}
 		f.Caption = figureText(f.Caption, maxCaption)
 		f.Alt = figureText(f.Alt, maxAlt)
 		if f.Alt == "" {
@@ -183,8 +204,10 @@ func (s *Service) checkPlan(specs []figureSpec, known string) []figureSpec {
 		switch {
 		case len(out) == maxFigures:
 			why = fmt.Sprintf("a deep dive has at most %d figures", maxFigures)
-		case f.Kind != kindDiagram && f.Kind != kindPhoto:
-			why = fmt.Sprintf("its kind %q is neither diagram nor photo", f.Kind)
+		case f.Kind != kindDiagram && f.Kind != kindMotion && f.Kind != kindPhoto:
+			why = fmt.Sprintf("its kind %q is not diagram, motion or photo", f.Kind)
+		case f.Kind == kindMotion && strings.TrimSpace(f.Motion) == "":
+			why = "a figure that moves needs its motion described"
 		case f.Kind == kindPhoto && s.photos == nil:
 			why = "photos need OPENAI_API_KEY"
 		case f.Kind == kindPhoto && len(f.Data) > 0:
@@ -261,7 +284,7 @@ func numbered(specs []figureSpec, taken []string) []*figure {
 		for {
 			n++
 			f.n = n
-			if !used[f.name("en")] && !used[f.name("zh")] {
+			if !used[f.name("en")] && !used[f.name("zh")] && !used[f.motionName()] {
 				break
 			}
 		}
@@ -291,7 +314,8 @@ func (s *Service) makeFigure(ctx context.Context, f *figure, lang, deepDive stri
 		return err
 	}
 	s.log.Printf("figures: drawing diagram %d...", f.n)
-	reply, err := s.llm.drawFigure(ctx, lang, string(spec), deepDive)
+	moves := f.spec.Kind == kindMotion
+	reply, err := s.llm.drawFigure(ctx, lang, string(spec), deepDive, moves)
 	if err != nil {
 		return err
 	}
@@ -301,6 +325,9 @@ func (s *Service) makeFigure(ctx context.Context, f *figure, lang, deepDive stri
 	}
 	f.draft = draft
 	f.svg = s.review(ctx, f, lang, string(spec))
+	if moves {
+		s.animate(ctx, f, lang, string(spec))
+	}
 	return nil
 }
 
@@ -320,7 +347,7 @@ func (s *Service) review(ctx context.Context, f *figure, lang, spec string) []by
 		return f.draft
 	}
 	s.log.Printf("figures: reviewing diagram %d...", f.n)
-	reply, err := s.llm.reviewFigure(ctx, lang, spec, f.draft, png)
+	reply, err := s.llm.reviewFigure(ctx, lang, spec, f.draft, png, f.spec.Kind == kindMotion)
 	if err != nil {
 		s.log.Printf("figures: diagram %d not reviewed: %v", f.n, err)
 		return f.draft
@@ -352,11 +379,12 @@ func svgOf(reply string) []byte {
 }
 
 // A labelItem is one text of a figure to translate: its caption, its
-// description, or a label drawn in it.
+// description, a label drawn in it, or for a figure that moves, the label
+// of a step or of its slider.
 type labelItem struct {
 	fig   *figure
-	kind  string   // itemCaption, itemAlt or itemLabel
-	index int      // a label's index in its drawing
+	kind  string   // itemCaption, itemAlt, itemLabel, itemStep or itemSlider
+	index int      // a label's index in its drawing, or a step's frame
 	runs  []string // the text, in runs: a label may have several
 }
 
@@ -365,7 +393,15 @@ const (
 	itemCaption = "caption"
 	itemAlt     = "alt"
 	itemLabel   = "label"
+	itemStep    = "step"
+	itemSlider  = "slider"
 )
+
+// ofMotion reports whether it is a text of a figure's keyframes, whose
+// failure leaves the figure still rather than dropping it.
+func (it labelItem) ofMotion() bool {
+	return it.kind == itemStep || it.kind == itemSlider
+}
 
 // labelsRequest is the user message of figure_labels.tmpl: each figure's
 // caption and brief, for the sense of its texts, and the texts by key.
@@ -404,6 +440,16 @@ func (s *Service) labelItems(figs []*figure) []labelItem {
 			labelItem{fig: f, kind: itemAlt, runs: []string{f.spec.Alt}})
 		for _, l := range labels {
 			items = append(items, labelItem{fig: f, kind: itemLabel, index: l.index, runs: l.runs})
+		}
+		if m := f.motion; m != nil {
+			if m.Slider != nil {
+				items = append(items, labelItem{fig: f, kind: itemSlider, runs: []string{m.Slider.Label.En}})
+			}
+			for i, fr := range m.Frames {
+				if fr.Label != nil {
+					items = append(items, labelItem{fig: f, kind: itemStep, index: i, runs: []string{fr.Label.En}})
+				}
+			}
 		}
 	}
 	return items
@@ -476,6 +522,13 @@ func (s *Service) translateFigures(ctx context.Context, figs []*figure, lang str
 	missing := map[*figure][]string{}
 	for _, i := range pending {
 		it := items[i]
+		if it.ofMotion() && it.fig.motion != nil {
+			s.log.Printf("figures: figure %d stays still, the texts of its motion came back incomplete", it.fig.n)
+			it.fig.motion = nil
+		}
+		if it.ofMotion() {
+			continue
+		}
 		what := it.kind
 		if it.kind == itemLabel {
 			what = fmt.Sprintf("label %q", strings.Join(it.runs, " / "))
@@ -503,6 +556,15 @@ func (s *Service) translateFigures(ctx context.Context, figs []*figure, lang str
 				f.alt = inLang(lang, f.spec.Alt, figureText(done[i][0], maxAlt))
 			case itemLabel:
 				labels[it.index] = done[i]
+			case itemSlider:
+				if m := f.motion; m != nil {
+					m.Slider.Label = motionInLang(lang, m.Slider.Label, done[i][0], maxSliderLabel)
+				}
+			case itemStep:
+				if m := f.motion; m != nil {
+					l := motionInLang(lang, *m.Frames[it.index].Label, done[i][0], maxStepLabel)
+					m.Frames[it.index].Label = &l
+				}
 			}
 		}
 		if f.spec.Kind == kindPhoto {
@@ -516,6 +578,14 @@ func (s *Service) translateFigures(ctx context.Context, figs []*figure, lang str
 			continue
 		}
 		f.files = map[string][]byte{f.name(lang): f.svg, f.name(target): other}
+		if f.motion != nil {
+			b, err := json.MarshalIndent(f.motion, "", "  ")
+			if err != nil {
+				s.log.Printf("figures: figure %d stays still, its keyframes failed: %v", f.n, err)
+			} else {
+				f.files[f.motionName()] = b
+			}
+		}
 		made = append(made, f)
 	}
 
@@ -769,14 +839,28 @@ func (s *Service) storeFigures(ctx context.Context, figs []*figure) ([]Attachmen
 			}
 			atts = append(atts, Attachment{Name: name, SHA: sha})
 		}
+		if data, ok := f.files[f.motionName()]; ok {
+			sha, err := s.github.upload(ctx, data)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", f.motionName(), err)
+			}
+			atts = append(atts, Attachment{Name: f.motionName(), SHA: sha})
+		}
 	}
 	return atts, nil
 }
 
 // shownIn returns the attachments a text of dd shows, leaving out the
-// files of a language whose translation failed.
+// files of a language whose translation failed. The keyframes of a figure
+// that moves go with its drawing in either language.
 func shownIn(atts []Attachment, dd bilingual) []Attachment {
+	shown := func(name string) bool {
+		return strings.Contains(dd.en, "]("+name) || strings.Contains(dd.zh, "]("+name)
+	}
 	return slices.DeleteFunc(slices.Clone(atts), func(a Attachment) bool {
-		return !strings.Contains(dd.en, "]("+a.Name) && !strings.Contains(dd.zh, "]("+a.Name)
+		if base, ok := strings.CutSuffix(a.Name, ".motion.json"); ok {
+			return !shown(base+".en.svg") && !shown(base+".zh.svg")
+		}
+		return !shown(a.Name)
 	})
 }

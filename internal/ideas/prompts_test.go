@@ -31,6 +31,11 @@ var sampleData = map[string]any{
 	promptFigureLabels:      languageData{Language: "Chinese"},
 	promptFigureProofread:   drawData{Language: "Chinese", Width: 1120},
 	promptFigureProofreadIn: proofreadInputData{Figure: "{}", SVG: "<svg/>", Labels: "{}"},
+	promptMotionRules:       drawData{Language: "English", Width: 1120, Motion: true},
+	promptMotion:            drawData{Language: "English", Width: 1120, Motion: true},
+	promptMotionInput:       motionInputData{Figure: "{}", SVG: "<svg/>", IDs: "a: <g>"},
+	promptMotionReview:      drawData{Language: "English", Width: 1120, Motion: true},
+	promptMotionReviewIn:    motionInputData{Figure: "{}", SVG: "<svg/>", IDs: "a: <g>", Motion: "{}", Frames: "Image 1: frame 1 of 2"},
 	promptFigurePhoto:       figureSpec{Brief: "A lighthouse on a rock."},
 }
 

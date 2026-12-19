@@ -33,11 +33,13 @@ type routedGateway struct {
 
 // Tasks of the figures step, by how their system prompts start.
 var figureTasks = map[string]string{
-	"plan":      "You plan the figures",
-	"draw":      "You draw one figure",
-	"review":    "You check a figure",
-	"labels":    "You translate the texts of the figures",
-	"proofread": "You proofread the labels of a figure",
+	"plan":          "You plan the figures",
+	"draw":          "You draw one figure",
+	"review":        "You check a figure",
+	"labels":        "You translate the texts of the figures",
+	"proofread":     "You proofread the labels of a figure",
+	"motion":        "You write the keyframes of a figure",
+	"motion review": "You check the keyframes of a figure",
 }
 
 // newRoutedGateway answers each call with what reply returns for its task
@@ -392,6 +394,8 @@ func TestCheckPlan(t *testing.T) {
 		{name: "no caption", spec: diagram(func(s *figureSpec) { s.Caption = " " })},
 		{name: "no brief", spec: diagram(func(s *figureSpec) { s.Brief = "" })},
 		{name: "an unknown kind", spec: diagram(func(s *figureSpec) { s.Kind = "video" })},
+		{name: "a figure that moves", keep: true, spec: diagram(func(s *figureSpec) { s.Kind = "Motion"; s.Motion = "It plays." })},
+		{name: "a figure that moves, without its motion", spec: diagram(func(s *figureSpec) { s.Kind = "motion"; s.Motion = " " })},
 		{name: "a photo without a key", spec: diagram(func(s *figureSpec) { s.Kind = "photo" })},
 		{name: "a photo", photos: true, keep: true, spec: diagram(func(s *figureSpec) { s.Kind = "photo" })},
 		{name: "a photo with data", photos: true, spec: diagram(func(s *figureSpec) {

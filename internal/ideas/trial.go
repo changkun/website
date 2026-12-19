@@ -18,7 +18,7 @@ import (
 type FigureTrial struct {
 	Markdown string            // the idea's markdown with the figures in its deep dives
 	Files    map[string][]byte // the figure files, by their name beside the idea
-	Drafts   map[string][]byte // each diagram as first drawn, before its review
+	Drafts   map[string][]byte // each diagram as first drawn, and keyframes as first written, before their review
 }
 
 // TryFigures runs the figures step on md, the markdown of an idea as the
@@ -80,6 +80,9 @@ func (s *Service) TryFigures(ctx context.Context, md, lang string) (*FigureTrial
 		}
 		if f.draft != nil {
 			t.Drafts[f.name(lang)] = f.draft
+		}
+		if f.motionDraft != nil {
+			t.Drafts[f.motionName()] = f.motionDraft
 		}
 	}
 	return t, nil

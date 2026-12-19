@@ -19,7 +19,7 @@ import (
 // processTimeout bounds the whole of processIdea. Its steps have their own
 // timeouts, and the figures step alone may take figuresTimeout; the rest
 // leaves room to translate the deep dive and commit after it.
-const processTimeout = 33 * time.Minute
+const processTimeout = 40 * time.Minute
 
 // processIdea turns an idea into a bilingual post and commits it with files
 // beside it. It runs in the background and reports only to the log. The

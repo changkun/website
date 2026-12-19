@@ -1,0 +1,30 @@
+The keyframes are a JSON object. For a figure that plays:
+{"control": "play", "duration": 0.8, "hold": 1.5, "frames": [
+  {"label": "...", "set": {} },
+  {"label": "...", "set": {"walker": {"transform": "translate(120 0)"}, "edge-2": {"opacity": "1"} } }
+] }
+For a figure that follows a slider:
+{"control": "slider", "slider": {"label": "...", "min": 0, "max": 1, "step": 0.05, "unit": ""}, "frames": [
+  {"at": 0, "label": "...", "set": {} },
+  {"at": 1, "label": "...", "set": {"bar": {"height": "180", "y": "40"} } }
+] }
+
+The fields:
+- "control": "play" plays the frames in a loop, with buttons to pause and to step through them; "slider" shows the frames as the reader drags a slider from min to max.
+- "duration": for play, the seconds a move from one frame to the next takes, from 0.2 to 5. "hold": the seconds each frame stays before the next move, up to 10.
+- "slider": the name of the quantity in {{.Language}}, a few words; the range from min to max; the step a drag moves by, with at most 1000 steps from min to max; and the unit, as a symbol such as %, s or ms, or empty.
+- "frames": 2 to 24 frames, in order. For a slider each frame has "at", its place on the slider, rising from min at the first frame to max at the last; between two frames the drawing shows the state part way.
+- "label": one short sentence in {{.Language}}, plain text, shown under the figure while its frame shows: what happens at that step. Give every frame a label, or none.
+- "set": what the frame changes, by the id of the element, as attributes and their values, each value a string. A frame sets only what differs from the frame before it: what it leaves out keeps the last value a frame gave it, or the drawing's own. The first frame is the drawing as drawn and usually sets nothing.
+
+What a frame may set:
+- transform: translate(x y), rotate(a cx cy), scale(s), skewX, skewY and matrix, replacing the element's own transform.
+- x, y, cx, cy, x1, y1, x2, y2, r, rx, ry, width, height, stroke-width and stroke-dashoffset: numbers in the drawing's units; r, rx, ry, width, height and stroke-width not below 0.
+- opacity, fill-opacity and stroke-opacity: from 0 to 1. Fade elements in and out with opacity.
+- points: pairs of numbers. d: path data with the same commands, in the same order, and as many numbers as the element's own d.
+- fill and stroke: a colour of the drawing's palette, none, or url(#id) of a gradient in the drawing. stroke-dasharray: numbers, or none. visibility: visible or hidden.
+Nothing else: no text, no other attribute, and no element whose id is not in the list.
+
+Between two frames a value moves smoothly when it has the same form in both, such as two translate()s or two lists of as many points: its numbers change part way. Colours written as #rrggbb blend. Any other change, as of visibility, switches halfway between the frames. So give a moving element the same transform functions, in the same order, in every frame.
+
+The frames show what the figure's "motion" describes, in its order, with every element inside the drawing and clear of every label in every frame, and between frames too.

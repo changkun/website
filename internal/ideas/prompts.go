@@ -32,6 +32,11 @@ const (
 	promptFigureLabels      = "figure_labels.tmpl"
 	promptFigureProofread   = "figure_proofread.tmpl"
 	promptFigureProofreadIn = "figure_proofread_input.tmpl"
+	promptMotionRules       = "figure_motion_rules.tmpl"
+	promptMotion            = "figure_motion.tmpl"
+	promptMotionInput       = "figure_motion_input.tmpl"
+	promptMotionReview      = "figure_motion_review.tmpl"
+	promptMotionReviewIn    = "figure_motion_review_input.tmpl"
 	promptFigurePhoto       = "figure_photo.tmpl"
 )
 
@@ -90,12 +95,14 @@ type figuresInputData struct {
 	DeepDive string
 }
 
-// drawData is the data for figure_draw.tmpl, figure_rules.tmpl and
-// figure_review.tmpl: the English name of the labels' language, and the
-// width in pixels of the render a review sees.
+// drawData is the data for figure_draw.tmpl, figure_rules.tmpl,
+// figure_review.tmpl and the prompts of keyframes: the English name of
+// the labels' language, the width in pixels of the render a review sees,
+// and whether the figure moves.
 type drawData struct {
 	Language string
 	Width    int
+	Motion   bool
 }
 
 // figureInputData is the data for figure_input.tmpl and
@@ -114,6 +121,19 @@ type proofreadInputData struct {
 	Figure string
 	SVG    string
 	Labels string
+}
+
+// motionInputData is the data for figure_motion_input.tmpl and
+// figure_motion_review_input.tmpl: a figure of the plan as JSON, its
+// drawing, the elements keyframes may change, and for a review the
+// keyframes, the problems found in them and the frames rendered.
+type motionInputData struct {
+	Figure   string
+	SVG      string
+	IDs      string
+	Motion   string
+	Problems string
+	Frames   string
 }
 
 // renderPrompt executes the named template. It drops only the newline that

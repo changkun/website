@@ -6,6 +6,14 @@ The drawing:
 - In a chart, the axes are labelled with the quantity and its unit, only the numbers given are plotted, exactly, and each bar or point carries its value when there are few. In a plot of a function, the axes are labelled and the curve is smooth.
 - In mathematics, variables are in italic (font-style="italic"), symbols are Unicode characters (× ≤ ≥ ∑ √ θ ²), and subscripts are a smaller <tspan> with baseline-shift="sub".
 
+{{- if .Motion}}
+This figure moves. The drawing is its first frame, and keyframes written after it change attributes of its elements as the figure's "motion" says, while every other element stays as drawn:
+- Give each element that moves, appears, fades or changes colour an id of its own: a short name of lower case letters, digits and hyphens, such as "walker" or "edge-2". Give no other element an id, and keep the ids as they are in any correction.
+- Put what moves as a whole, such as a shape with its label, in a <g id="..."> with its own transform="translate(x y)", even translate(0 0): the keyframes change that transform.
+- Draw what appears later in its place, with opacity="0".
+- Text cannot change. A label that changes is several <text> elements in one place, each with its own id, all but the first with opacity="0".
+- Leave room for every place an element goes in any frame: nothing may then leave the drawing or cover a label.
+{{end}}
 Size:
 - The root is <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 H">, with H between 240 and 840 as the content needs, and no width or height.
 - The figure is shown 560 pixels wide on a computer and about 320 on a phone, where text 20 units high reads as 11 pixels; a reader can open it larger. Keep everything at least 16 units inside the edges: nothing may be cut off.

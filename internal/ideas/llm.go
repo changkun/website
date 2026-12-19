@@ -246,6 +246,7 @@ const (
 	reviewTimeout    = 4 * time.Minute
 	labelsTimeout    = 2 * time.Minute
 	proofreadTimeout = 3 * time.Minute
+	motionTimeout    = 3 * time.Minute
 )
 
 // planFigures asks the capable model which figures would help a reader of
@@ -278,11 +279,11 @@ func (c *llmClient) planFigures(ctx context.Context, lang, title, enriched, deep
 
 // drawFigure asks the capable model to draw figure, a figure of the plan
 // as JSON, with its labels in lang, and returns its reply.
-func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive string) (string, error) {
+func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive string, moves bool) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, drawTimeout)
 	defer cancel()
 
-	system, err := renderPrompt(promptFigureDraw, drawData{Language: languageName(lang), Width: reviewWidth})
+	system, err := renderPrompt(promptFigureDraw, drawData{Language: languageName(lang), Width: reviewWidth, Motion: moves})
 	if err != nil {
 		return "", err
 	}
@@ -297,11 +298,11 @@ func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive strin
 // PNG, and returns its reply: OK, or the drawing corrected. It fails if
 // the gateway could not carry the image to the model, since a review
 // without it would be blind.
-func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, png []byte) (string, error) {
+func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, png []byte, moves bool) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
 	defer cancel()
 
-	system, err := renderPrompt(promptFigureReview, drawData{Language: languageName(lang), Width: reviewWidth})
+	system, err := renderPrompt(promptFigureReview, drawData{Language: languageName(lang), Width: reviewWidth, Motion: moves})
 	if err != nil {
 		return "", err
 	}
@@ -385,6 +386,54 @@ func (c *llmClient) proofreadFigure(ctx context.Context, lang, figure, svg, labe
 		{Type: luxsdk.BlockText, Text: user},
 		pngBlock(png),
 	})
+}
+
+// writeMotion asks the capable model for the keyframes of a figure that
+// moves, given the figure, its drawing in lang and the elements they may
+// change, and returns its reply.
+func (c *llmClient) writeMotion(ctx context.Context, lang, figure, svg, ids string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, motionTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptMotion, drawData{Language: languageName(lang), Width: reviewWidth, Motion: true})
+	if err != nil {
+		return "", err
+	}
+	user, err := renderPrompt(promptMotionInput, motionInputData{Figure: figure, SVG: svg, IDs: ids})
+	if err != nil {
+		return "", err
+	}
+	return c.complete(ctx, c.model, system, user, maxTokensLong)
+}
+
+// A motionShot is a frame of a figure that moves, rendered for a review:
+// what it is, and the PNG.
+type motionShot struct {
+	about string
+	png   []byte
+}
+
+// reviewMotion shows the capable model the keyframes of a figure that
+// moves, the problems the checks found in them, and its frames rendered,
+// each image after a line that says which frame it is, and returns its
+// reply: OK, or the keyframes corrected.
+func (c *llmClient) reviewMotion(ctx context.Context, lang string, in motionInputData, shots []motionShot) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, motionTimeout+time.Minute)
+	defer cancel()
+
+	system, err := renderPrompt(promptMotionReview, drawData{Language: languageName(lang), Width: reviewWidth, Motion: true})
+	if err != nil {
+		return "", err
+	}
+	user, err := renderPrompt(promptMotionReviewIn, in)
+	if err != nil {
+		return "", err
+	}
+	blocks := []luxsdk.Block{{Type: luxsdk.BlockText, Text: user}}
+	for _, s := range shots {
+		blocks = append(blocks, luxsdk.Block{Type: luxsdk.BlockText, Text: s.about}, pngBlock(s.png))
+	}
+	return c.look(ctx, system, blocks)
 }
 
 // pngBlock is a PNG image as a block of a message.
