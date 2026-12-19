@@ -48,6 +48,7 @@ func TestCheckMotion(t *testing.T) {
 	}{
 		{"play", play(`{"walker":{"transform":"translate(120 0)"},"edge":{"opacity":"1","stroke":"url(#grad)"},"curve":{"d":"M 40 240 C 90 180 210 180 260 240"},"dot":{"cx":"200","r":"10","fill":"red","visibility":"hidden"},"step-2":{"opacity":"1"}}`), ""},
 		{"slider", slider(okSlider, `[{"at":0,"set":{}},{"at":0.5,"set":{"dot":{"cy":"140"}}},{"at":1,"set":{"dot":{"cy":"180"}}}]`), ""},
+		{"hex colours", play(`{"dot":{"fill":"#1e40af","stroke":"#2563ebcc"}}`), ""},
 		{"no control", `{"control":"loop","frames":[{"set":{}},{"set":{}}]}`, `control is "loop"`},
 		{"one frame", `{"control":"play","frames":[{"set":{}}]}`, "1 frames"},
 		{"too many frames", `{"control":"play","frames":[` + strings.Repeat(`{"set":{}},`, 24) + `{"set":{}}]}`, "25 frames"},
@@ -120,6 +121,17 @@ func TestCheckMotionCleans(t *testing.T) {
 	}
 	if m.Frames[1].Label != nil {
 		t.Errorf("an empty label was kept: %+v", m.Frames[1].Label)
+	}
+
+	bare, err := parseMotion(`{"control":"play","frames":[{"label":"Start"},{"set":{"dot":null,"edge":{"opacity":"1"}}}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkMotion(bare, svg, "en"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(bare.Frames); string(b) != `[{"label":{"en":"Start","zh":"Start"},"set":{}},{"set":{"edge":{"opacity":"1"}}}]` {
+		t.Errorf("frames without sets are written as %s", b)
 	}
 	b, _ := json.Marshal(m)
 	want := `{"control":"play","duration":0.8,"hold":1.5,"frames":[{"label":{"en":"The walker starts \u003cb\u003ehere\u003c/b\u003e","zh":"The walker starts \u003cb\u003ehere\u003c/b\u003e"},"set":{}},{"set":{"dot":{"cx":"200"}}}]}`

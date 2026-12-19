@@ -323,6 +323,59 @@ func TestProcessIdeaWithFigure(t *testing.T) {
 
 // TestProcessIdeaFigureUnstored checks that an idea whose figures cannot be
 // stored publishes without them.
+// TestProcessIdeaWithMotion checks that the keyframes of a figure that
+// moves are committed beside its drawings, with its step labels in both
+// languages.
+func TestProcessIdeaWithMotion(t *testing.T) {
+	const deepDive = "**背景**\n\n诚实节点必须达成一致。\n\n**开放问题**\n\n分歧能否成为信号？"
+	translated, err := json.Marshal(translateResult{
+		Lang:              "zh",
+		PolishedTitle:     "三条公理",
+		PolishedContent:   zhIdea,
+		TranslatedTitle:   "Three Axioms",
+		TranslatedContent: "Three axioms drawn from my own experience.",
+	})
+	if err != nil {
+		t.Fatalf("marshal reply: %v", err)
+	}
+	g := newScriptedGateway(t,
+		string(translated), // detect, polish and translate
+		"three-axioms",     // slug
+		deepDive,           // the deep dive
+		`{"figures":[{"kind":"motion","after":"诚实节点必须","caption":"节点移动。","alt":"一个节点。","brief":"一个节点。","motion":"它向右移动。"}]}`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><circle id="dot" cx="40" cy="100" r="10"/><text x="40" y="60" font-size="22">诚实节点</text></svg>`,
+		"OK", // the drawing's review
+		`{"control":"play","frames":[{"label":"开始","set":{}},{"label":"移动","set":{"dot":{"cx":"300"}}}]}`,
+		"OK", // the keyframes' review
+		`{"1":["A node moves."],"2":["A node."],"3":["Honest node"],"4":["Start"],"5":["Moved"]}`, // the figure's texts, translated
+		"OK", // the proofreading of the English drawing
+		"**Context**\n\nHonest nodes must agree.\n\n![](fig-1.zh.svg)\n\n**Open Questions**\n\nCan disagreement be a signal?",
+	)
+	svc, gh := newPipeline(t, g)
+	svc.render = fakeRender
+
+	svc.processIdea(idea{Title: "三条公理", Content: zhIdea}, nil)
+
+	got := gh.got()
+	var paths []string
+	for _, f := range got {
+		paths = append(paths, f.path[strings.LastIndex(f.path, "/")+1:])
+	}
+	if strings.Join(paths, " ") != "index.md fig-1.en.svg fig-1.zh.svg fig-1.motion.json" {
+		t.Fatalf("committed %v, want index.md, two drawings and the keyframes", paths)
+	}
+	var m motion
+	if err := json.Unmarshal([]byte(got[3].content), &m); err != nil {
+		t.Fatal(err)
+	}
+	if l := m.Frames[1].Label; l == nil || l.Zh != "移动" || l.En != "Moved" {
+		t.Errorf("the second step's label is %+v, want 移动 and Moved", l)
+	}
+	if m.Frames[1].Set["dot"]["cx"] != "300" {
+		t.Errorf("the keyframes lost their values: %s", got[3].content)
+	}
+}
+
 func TestProcessIdeaFigureUnstored(t *testing.T) {
 	translated, err := json.Marshal(translateResult{
 		Lang: "zh", PolishedTitle: "三条公理", PolishedContent: zhIdea,

@@ -266,6 +266,16 @@ func checkMotion(m *motion, svg []byte, lang string) error {
 	sets := 0
 	for i := range m.Frames {
 		f := &m.Frames[i]
+		// A frame that sets nothing, or nothing on an element, is written
+		// as an empty set, which motion.js reads as such.
+		if f.Set == nil {
+			f.Set = map[string]map[string]numText{}
+		}
+		for id, attrs := range f.Set {
+			if attrs == nil {
+				delete(f.Set, id)
+			}
+		}
 		if f.Label != nil {
 			l := plainMotionText(*f.Label, lang, maxStepLabel)
 			f.Label = &l
@@ -316,6 +326,9 @@ func checkMotionValue(attr, v string, el *svgNode, ids map[string]*svgNode) erro
 		return err
 	}
 	nums := motionNumRe.FindAllString(v, -1)
+	if kind == valuePaint {
+		nums = nil // the digits of a hex colour, as #1e40af, are no number
+	}
 	for _, n := range nums {
 		x, err := strconv.ParseFloat(n, 64)
 		if err != nil || !finite(x) || math.Abs(x) > maxMotionNumber {

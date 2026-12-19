@@ -587,6 +587,45 @@ func TestTryFigures(t *testing.T) {
 	}
 }
 
+// TestTryFiguresMotion checks that a trial returns the keyframes of a
+// figure that moves with its files, and the first keyframes with the
+// drafts.
+func TestTryFiguresMotion(t *testing.T) {
+	md := buildMarkdown(post{
+		slug:      "walk",
+		title:     bilingual{en: "Walk", zh: "行走"},
+		content:   bilingual{en: "A walk.", zh: "一次行走。"},
+		augmented: bilingual{en: deepDiveEn, zh: "**背景**\n\n走。"},
+	})
+	g := newRoutedGateway(t, func(task string, req map[string]any) (string, string) {
+		switch task {
+		case "plan":
+			return planReply(t, motionSpec), ""
+		case "draw":
+			return baseSVG, ""
+		case "motion":
+			return goodMotion, ""
+		case "motion review":
+			return fixedMotion, ""
+		case "labels":
+			return labelsReply(t, req, nil), ""
+		}
+		return "OK", ""
+	})
+	svc := newFigureService(t, g.srv.URL)
+	svc.render = fakeRender
+	tr, err := svc.TryFigures(context.Background(), md, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(tr.Files["fig-1.motion.json"]), `"en": "Moved"`) {
+		t.Errorf("the keyframes file is not the corrected one:\n%s", tr.Files["fig-1.motion.json"])
+	}
+	if !strings.Contains(string(tr.Drafts["fig-1.motion.json"]), "It moves") {
+		t.Errorf("the drafts lack the first keyframes:\n%s", tr.Drafts["fig-1.motion.json"])
+	}
+}
+
 // TestFiguresLabelsPerElement checks what the labels request carries:
 // each figure's brief, and each label drawn as the runs of its own text
 // element, so that the same words in two labels are two texts.
