@@ -21,13 +21,15 @@ import (
 // to three figures for it; each diagram is drawn as SVG, checked against a
 // whitelist, and shown to the model as a render to correct; each photo is
 // made by OpenAI's Image API; and one call translates the figures' texts.
-// Publishing is permanent and never waits on a figure: a failure drops the
-// figure, or all of them, and the idea publishes without.
+// A figure never stops an idea from publishing: a failure drops the figure,
+// or all of them, and the idea publishes without.
 
-// Limits of the figures step.
+// Limits of the figures step. figuresTimeout covers its calls one after
+// another: the plan, a drawing, its two renders and its review, and the
+// translation of the texts.
 const (
 	maxFigures     = 3
-	figuresTimeout = 12 * time.Minute
+	figuresTimeout = 15 * time.Minute
 	reviewWidth    = 1120 // pixels, twice the width a figure shows at on a computer
 	maxCaption     = 200  // runes
 	maxAlt         = 400  // runes
