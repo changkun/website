@@ -17,7 +17,7 @@ Reply with only a JSON object, no other text:
 
 The fields of each figure:
 - "after": the first six to ten words of the paragraph or heading of the deep dive that the figure follows, copied exactly as they appear there. Put a figure right after the text it illustrates.
-- "caption": one short sentence, in {{.Language}}, shown under the figure: what the reader should see in it. A chart's caption ends with its source, such as "Source: Lamport et al., 1982."
+- "caption": one short sentence, in {{.Language}}, shown under the figure: what the reader should see in it, said about the subject itself. It never mentions the page, the note, the text or "the deep dive" ("the strategy the dive proposes" is wrong; "moving between near and far gives both kinds of knowledge" is right). A chart's caption ends with its source, such as "Source: Lamport et al., 1982."
 - "alt": what the figure shows, for a reader who cannot see it, in {{.Language}}, in at most two sentences.
 - "brief": for a diagram, everything needed to draw it: each element and its label, word for word in {{.Language}}; how the elements connect; the layout; the axes and their units for a chart or a plot; and the one point the figure makes. For a photo, the picture: the subject, the setting, the angle and the light.
 - "data": for a statistical chart, each number it shows, with what it measures; empty otherwise.
