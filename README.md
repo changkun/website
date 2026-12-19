@@ -12,6 +12,8 @@ One Go binary serves changkun.de:
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
   shareable by topic. See [Library](#library).
+- `/blog/audio/` serves the blog's posts and ideas read aloud. See
+  [Speech](#speech).
 
 It also serves golang.design, from a folder. See [Sites](#sites).
 
@@ -26,7 +28,8 @@ $ make build && make up
 
 The site needs no configuration. Without the publishing credentials, the
 blog's editor previews but does not publish; without the Zotero credentials,
-`/library/` answers 503.
+`/library/` answers 503; without `OPENAI_API_KEY`, no new audio of the blog
+is made.
 
 ## Layout
 
@@ -39,6 +42,8 @@ blog's editor previews but does not publish; without the Zotero credentials,
 | `internal/ideas/prompts/` | Model prompts, as Go text templates embedded in the binary |
 | `internal/research/` | The research page, rendered from a checkout of changkun/research |
 | `internal/blog/` | The blog, rendered from a checkout of changkun/blog, and its editor |
+| `internal/speech/` | The blog read aloud: the text that is read, its chunks, the voice, the MP3 files, the worker |
+| `speak.go` | Starts the speech worker, and the `speak` command that runs it once |
 | `internal/library/` | The library: Zotero sync, owner pages, shares, comments |
 | `internal/owner/` | The owner's login and session, for the library and the editor |
 | `internal/githubtest/` | GitHub's API served from a bare repository on disk, for tests |
@@ -169,6 +174,75 @@ dialect (`POST $LLM_BASE_URL/lux/v1/generate`). Hence:
 point at real pages. `LLM_TITLE_MODEL` does everything else: titles, slugs,
 polishing, and translation.
 
+## Speech
+
+Every post and idea dated 2026-01-01 or later that is not a draft gets an
+audio version in English and in Chinese. Older pages get none.
+
+What is read is the title, then the headings, paragraphs, list items and
+quotes, in order. Code, tables, images with their captions, videos,
+display math, footnotes and bare web addresses are left out. A link is read
+as its text, and inline math as words, such as `x^2` as "x squared"; math
+the converter cannot read is left out. A parenthesis that only cites a
+source, such as `([Author, Title](url))` or `(Lean: name)`, is left out too.
+An idea's deep dive is read after the idea, with its disclaimer;
+`speech.ReadDeepDive` switches that off.
+
+The text is cut into chunks at paragraph ends, each 45 to 90 seconds of
+speech: about 600 to 1,150 English characters, or 260 to 520 Chinese. The
+title and each heading are chunks of their own. OpenAI's
+`gpt-realtime-2.1-mini` speaks each chunk in the voice `marin`, through the
+Realtime API, in one session per page and language. (OpenAI ends its speech
+models tts-1, tts-1-hd and gpt-4o-mini-tts on 2027-01-06.) The model also
+returns a transcript of what it said. If the transcript differs from the
+chunk by more than 5% of its letters, the chunk is asked for again in a new
+session, three tries in all. If it still differs, that page gets no new
+audio in that language, and the server logs why. `lame` encodes each chunk
+as one clip: MP3 at a constant 48 kbps, mono, 24 kHz, which keeps a voice
+clear at 21 MB an hour. The clips are then joined, with short pauses
+between them, into one file per page and language.
+
+The files are in `AUDIO_DIR`, `/data/audio` by default, served at
+`/blog/audio/`:
+
+| File | Contents |
+|---|---|
+| `clips/<id>.mp3` | One chunk. The id is a hash of its text, language and voice, so a clip is never rewritten |
+| `<key>.<lang>.<sum>.mp3` | A page's audio in one language. `<key>` is the page's address with `--` for `/`, such as `posts--x`; `<sum>` changes when the audio does |
+| `<key>.<lang>.json` | The manifest: the audio's file name, its length, and where each chunk begins |
+| `budget.json` | How many characters were sent to the voice today |
+
+The server makes the audio itself when `OPENAI_API_KEY` is set, `WWW_DIR`
+holds the blog's checkout, and `lame` is installed, as it is in the image.
+Within a minute of a change to the checkout it makes what is missing, one
+page and language at a time, newest page first, and encodes at the lowest
+CPU priority so that the site goes first. After an edit, only the chunks
+whose text changed are spoken again, usually one or two; the rest keep
+their clips, and the page's audio is joined again. The audio before the
+edit stays, for readers who still have the old manifest; older versions
+are deleted. A page that fails is tried again the next day.
+
+The server sends at most 400,000 characters a day to the voice
+(`speech.DailyBudget`). At the published prices that is about $13 of
+English or $26 of Chinese, 8.5 or 19 hours of speech. A page that does not
+fit in what is left of the day waits for the next one.
+
+To make audio from a checkout on another machine:
+
+```
+$ go run . speak -blog ~/dev/changkun.de/blog -out ./data/audio [-only /posts/x/] [-dry] [-fake]
+```
+
+`-dry` calls nothing and writes nothing. It prints, for each page and
+language, the chunks, characters, minutes and an estimated cost, with the
+prices it assumes, and then the totals. `-fake` speaks with a stand-in
+voice, tones as long as the text would take to read, so that the player
+can be tried without a key. Without either flag the command needs
+`OPENAI_API_KEY` and `lame`, and the daily limit does not apply, so run
+`-dry` first. On 2026-12-19 the 71 pages came to 960,000 characters in the
+two languages: 26 hours of speech, an estimated $39. Three quarters of the
+ideas' text is their deep dives.
+
 ## Library
 
 `/library/` serves the Zotero library. Zotero is the only source of entries
@@ -253,7 +327,8 @@ footer links to the login page, and shows Logout when `signed_in` is set.
 
 Copy `.env.template` to `.env`. Publishing from the blog's editor needs
 `LLM_API_KEY` and `GIT_TOKEN`, the library `ZOTERO_USER_ID` and
-`ZOTERO_API_KEY`; everything else has a default.
+`ZOTERO_API_KEY`, the blog's audio `OPENAI_API_KEY`; everything else has a
+default.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -280,6 +355,7 @@ Copy `.env.template` to `.env`. Publishing from the blog's editor needs
 | `SYNC_INTERVAL` | `15m` | Time between syncs, at least `1m` |
 | `ZOTERO_API_URL` | `https://api.zotero.org` | Zotero Web API root |
 | `AUDIO_DIR` | `/data/audio` | Holds the audio of the blog's pages, served at `/blog/audio/` |
+| `OPENAI_API_KEY` | | OpenAI key that speaks the blog's pages. Unset makes no audio |
 | `LIBRARY_DEV_OWNER` | | `1` makes requests from this machine the owner, for local runs |
 
 ## License
