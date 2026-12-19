@@ -663,7 +663,7 @@ svg { width: 16px; height: 16px; flex: none; }
  * drawing's own em is reset below. Its text is set in the page's font;
  * what else text inherits is reset to what the drawing has in an image,
  * so it draws the same. */
-.prose a.figure-zoom:has(> svg) { margin: 1.6em 0; }
+.prose a.figure-zoom:has(> svg) { margin: 1.6em 0; overflow: hidden; }
 
 .prose a.figure-zoom > svg {
     display: block;
@@ -673,6 +673,12 @@ svg { width: 16px; height: 16px; flex: none; }
     margin: 0 auto;
     cursor: zoom-in;
 }
+
+/* A drawing in the page paints only inside its own box, as it did in an
+ * image: a model writes it, and an overflow or a transform of its own must
+ * not lay it over the rest of the page. */
+.prose a.figure-zoom > svg,
+.zoom svg.zoom-image { overflow: hidden; }
 
 .prose a.figure-zoom > svg,
 .zoom svg.zoom-image {
