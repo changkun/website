@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -166,7 +167,8 @@ func report(w io.Writer, pages []speech.Page, voice string, left func([]speech.C
 	}
 	fmt.Fprintf(w, "Prices assumed: %s.\n", speech.Pricing)
 	fmt.Fprintf(w, "Pace assumed: English 12.9 characters a second, Chinese 5.8, as calibrated.\n\n")
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
+	var rows bytes.Buffer // the table of pages, shown only with a row in it
+	tw := tabwriter.NewWriter(&rows, 0, 0, 2, ' ', tabwriter.AlignRight)
 	fmt.Fprintln(tw, "page\tlang\tchunks\tcharacters\tminutes\tcost\t")
 	totals := map[string]*sum{}
 	shallow := map[string]*sum{} // the ideas without their deep dives
@@ -194,8 +196,10 @@ func report(w io.Writer, pages []speech.Page, voice string, left func([]speech.C
 		}
 	}
 	tw.Flush()
-
-	fmt.Fprintln(w)
+	if len(totals) > 0 {
+		w.Write(rows.Bytes())
+		fmt.Fprintln(w)
+	}
 	if made > 0 {
 		fmt.Fprintf(w, "%d page-languages have all their clips already and are not listed.\n\n", made)
 	}
