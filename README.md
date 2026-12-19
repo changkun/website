@@ -288,13 +288,15 @@ $ go run . speak -blog ~/dev/changkun.de/blog -out ./data/audio [-only /posts/x/
 ```
 
 `-dry` calls nothing and writes nothing. It prints, for each page and
-language, the chunks, characters, minutes and an estimated cost, with the
-prices it assumes, and then the totals. `-fake` speaks with a stand-in
+language, the chunks whose clips are not yet in the `-out` folder, with
+their characters, minutes and an estimated cost and the prices it
+assumes, and then the totals. Run against the server's audio folder, it
+shows what the worker will still buy. `-fake` speaks with a stand-in
 voice, tones as long as the text would take to read, so that the player
 can be tried without a key. Without either flag the command needs
 `OPENAI_API_KEY` and `lame`, and the daily limit does not apply, so run
-`-dry` first. On 2026-12-19 the 71 pages came to 960,000 characters in the
-two languages: 26 hours of speech, an estimated $39. Three quarters of the
+`-dry` first. On 2026-12-19 the 79 pages of 2026 came to 1,070,000
+characters in the two languages: 29 hours of speech, an estimated $43. Three quarters of the
 ideas' text is their deep dives.
 
 ## Library
