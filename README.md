@@ -110,7 +110,10 @@ files; it never replaces a page, and refuses an address a page or an alias
 has. An idea goes through the [ideas pipeline](#ideas), and into a folder
 when it has files. A video or a sound in image syntax, `![](clip.mp4)`, plays in
 the page, and a file beside a page is linked by its full address, so it
-also shows in lists and feeds. Without `GIT_TOKEN` and `LLM_API_KEY` the
+also shows in lists and feeds. An image alone in its paragraph with a title,
+`![alt](fig.png "caption")`, is a figure with the title as its caption. A
+click or tap on any image in a post opens it over the page, to pinch, pan
+and zoom. Without `GIT_TOKEN` and `LLM_API_KEY` the
 editor previews but does not publish.
 
 The owner also sees an Edit link on each post and idea, served to no one
@@ -154,9 +157,9 @@ replaces with the folder's `404.html`.
 An idea published from the editor is written up in the background: the
 pipeline fetches the linked pages, generates a title if none is given,
 polishes the idea and translates it, picks a slug, writes a sourced deep
-dive and translates that, and commits the post to `content/ideas/`. If the
-title or the translation fails, nothing is published. `changkun.de/ideas/`
-redirects to the blog's idea pages.
+dive, adds [figures](#figures) to it, translates it, and commits the post to
+`content/ideas/`. If the title or the translation fails, nothing is
+published. `changkun.de/ideas/` redirects to the blog's idea pages.
 
 ### Models
 
@@ -171,8 +174,58 @@ dialect (`POST $LLM_BASE_URL/lux/v1/generate`). Hence:
   models and give it a budget.
 
 `LLM_MODEL` writes the deep dive, using web search and fetch so that citations
-point at real pages. `LLM_TITLE_MODEL` does everything else: titles, slugs,
-polishing, and translation.
+point at real pages, and plans, draws and checks its figures.
+`LLM_TITLE_MODEL` does everything else: titles, slugs, polishing, and
+translation, the figures' texts included.
+
+### Figures
+
+After the deep dive is written, `LLM_MODEL` plans zero to three figures for
+it, most often none. A figure is one of two kinds:
+
+- A diagram, drawn by the model as SVG: a concept, a flow, a construction,
+  the plot of a function, or a chart. A chart shows only numbers written in
+  the idea, its linked pages or the deep dive, and names its source; the
+  pipeline drops a chart with a number or a source it cannot find there.
+- A photo, made by OpenAI's Image API (`gpt-image-2.6-flare`, 1536×1024,
+  medium quality, WebP), with no text in it and a caption that says it is
+  generated. Without `OPENAI_API_KEY` the plan offers diagrams only.
+
+Each drawing is parsed as XML and rewritten from a whitelist of SVG elements
+and attributes: shapes, text, gradients, markers, clip paths and masks.
+Scripts, `foreignObject`, event handlers, animation, links, images, and any
+`url()` or `href` that points outside the drawing refuse the whole drawing;
+`<style>`, `<use>`, filters, classes and other unknown parts are dropped.
+The root needs a viewBox, and a drawing is at most 256 KB. If `resvg` or
+`rsvg-convert` is on PATH, as in the image, the drawing is rendered to PNG
+and shown to the model once, which corrects overlapping, clipped or small
+text and anything that does not match the caption; the correction goes
+through the same check.
+
+A diagram is committed as `fig-1.en.svg` and `fig-1.zh.svg`, the second with
+its labels translated; a photo as `fig-1.webp` for both languages. Each goes
+in after the paragraph the plan names, with its caption as the image's title.
+On the dark theme the drawings are inverted. Any failure drops the figure,
+or all of them, logs why, and publishes the idea without.
+
+To try the step on an idea already published, without committing anything:
+
+```
+website figures -idea content/ideas/<file>.md -out /tmp/figures
+```
+
+It needs `LLM_API_KEY`, and `OPENAI_API_KEY` for photos, and writes the
+markdown it would commit as `index.md`, the figure files, and each drawing as
+first drawn, before its check, under `drafts/`. `-lang zh` names the deep
+dive's source language when it was written in Chinese. The pipeline places
+figures before the deep dive is translated; here the translation exists, so
+a figure goes in after as many paragraphs as in the source, or at the end if
+the two do not have as many. On the server, after `make build && make up`:
+
+```
+docker exec website /app/website figures \
+  -idea /www/changkun.de/blog/content/ideas/<file>.md -out /data/figures-try
+```
 
 ## Speech
 
@@ -340,6 +393,7 @@ default.
 | `LLM_API_KEY` | | Lux Key |
 | `LLM_MODEL` | `anthropic/claude-opus-5.5` | Writes the deep dive |
 | `LLM_TITLE_MODEL` | `anthropic/claude-haiku-5.5` | Titles, slugs, polishing, translation |
+| `OPENAI_API_KEY` | | OpenAI key. The ideas pipeline makes photos for deep dives with it; unset, it draws diagrams only |
 | `GIT_TOKEN` | | GitHub token that can write to `GIT_REPO` |
 | `GIT_REPO` | `changkun/blog` | Target repository, as `owner/repo` |
 | `GIT_API_URL` | `https://api.github.com` | GitHub API root; point it at a stand-in, such as `internal/githubtest`, to commit elsewhere |
