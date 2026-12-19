@@ -393,7 +393,6 @@ default.
 | `LLM_API_KEY` | | Lux Key |
 | `LLM_MODEL` | `anthropic/claude-opus-5.5` | Writes the deep dive |
 | `LLM_TITLE_MODEL` | `anthropic/claude-haiku-5.5` | Titles, slugs, polishing, translation |
-| `OPENAI_API_KEY` | | OpenAI key. The ideas pipeline makes photos for deep dives with it; unset, it draws diagrams only |
 | `GIT_TOKEN` | | GitHub token that can write to `GIT_REPO` |
 | `GIT_REPO` | `changkun/blog` | Target repository, as `owner/repo` |
 | `GIT_API_URL` | `https://api.github.com` | GitHub API root; point it at a stand-in, such as `internal/githubtest`, to commit elsewhere |
@@ -409,7 +408,7 @@ default.
 | `SYNC_INTERVAL` | `15m` | Time between syncs, at least `1m` |
 | `ZOTERO_API_URL` | `https://api.zotero.org` | Zotero Web API root |
 | `AUDIO_DIR` | `/data/audio` | Holds the audio of the blog's pages, served at `/blog/audio/` |
-| `OPENAI_API_KEY` | | OpenAI key that speaks the blog's pages. Unset makes no audio |
+| `OPENAI_API_KEY` | | OpenAI key. It speaks the blog's pages and makes the photos among the deep dives' figures. Unset makes no audio, and the figures are diagrams only |
 | `LIBRARY_DEV_OWNER` | | `1` makes requests from this machine the owner, for local runs |
 
 ## License
