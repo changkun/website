@@ -118,6 +118,23 @@ of one file that gains files moves into a folder of its name. If the file
 changed in the repository since the editor opened it, saving is refused
 rather than undo that change.
 
+### Listening
+
+Posts and ideas dated 2026 or later can be listened to. Once a page's audio
+exists in the reader's language, a Listen button with the audio's length
+shows beside the page's date; until then the page shows no button. The
+audio is made after the page is published, and the page itself never
+changes for it: its script asks for the audio's manifest on each visit.
+The button opens a bar at the bottom of the window, with play and pause, a
+step back or forward by section, a seek bar with the time, speeds from 0.75
+to 2, and a close button. The bar says that the voice is AI-generated. A
+phone shows the page's title and the controls on its lock screen. The
+player keeps where the reader stopped, for each page and language, and
+offers to resume there. Switching the language stops the audio and shows
+the button for the other language if that audio exists. The audio is
+served at `/blog/audio/` from `AUDIO_DIR`, as described in
+`internal/speech`.
+
 ## Sites
 
 A site that `WWW_SITES` lists is served from a folder of its own, under the
