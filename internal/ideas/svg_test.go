@@ -7,6 +7,7 @@ package ideas
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -255,4 +256,50 @@ func TestRenderer(t *testing.T) {
 	if !bytes.HasPrefix(png, []byte("\x89PNG")) {
 		t.Fatalf("the render is not a PNG")
 	}
+}
+
+// TestInlineSVG checks a drawing made fit for a page's HTML: its ids and
+// the references to them prefixed, its sans-serif text in the page's font,
+// and a label on its root.
+func TestInlineSVG(t *testing.T) {
+	src := strings.Replace(cleanSVG, `marker-end="url(#arrow)"`, `marker-end="url( '#arrow' )" fill="url(#arrow)"`, 1)
+	got, err := InlineSVG([]byte(src), "svg2-", `Two "nodes" & a link`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(got)
+	for _, want := range []string{
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" width="560" height="300" role="img" aria-label="Two &#34;nodes&#34; &amp; a link">`,
+		`<marker id="svg2-arrow"`, `<path id="svg2-curve"`,
+		`marker-end="url(#svg2-arrow)" fill="url(#svg2-arrow)"`,
+		`<textPath href="#svg2-curve">`,
+		`font-family="` + xmlText(fontSerif) + `"`, `font-family="` + xmlText(fontMono) + `"`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("the inline drawing lacks %s:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, xmlText(fontSans)) || strings.Count(s, "font-family") != 2 {
+		t.Errorf("the sans-serif stack is left in:\n%s", s)
+	}
+	if strings.Contains(s, `"#arrow"`) || strings.Contains(s, "(#arrow") || strings.Contains(s, `"arrow"`) {
+		t.Errorf("a name is left without its prefix:\n%s", s)
+	}
+	for _, bad := range []string{hostileSVGForInline, `<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>`} {
+		if _, err := InlineSVG([]byte(bad), "svg1-", "x"); err == nil {
+			t.Errorf("InlineSVG(%q) took a drawing it must refuse", bad)
+		}
+	}
+	if _, err := InlineSVG([]byte(cleanSVG), "1-", "x"); err == nil {
+		t.Error("InlineSVG took a prefix that cannot begin an id")
+	}
+}
+
+const hostileSVGForInline = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5" onclick="alert(1)"/></svg>`
+
+// xmlText is s as a drawing's attribute writes it.
+func xmlText(s string) string {
+	var b bytes.Buffer
+	xml.EscapeText(&b, []byte(s))
+	return b.String()
 }

@@ -163,6 +163,66 @@ func sanitizeSVG(src []byte) ([]byte, error) {
 	return out, nil
 }
 
+// InlineSVG returns the drawing src fit to write into a page's HTML,
+// labelled for assistive technology with label: sanitized as sanitizeSVG
+// does, with prefix before every id and every reference to one, so that
+// drawings on one page never share an id, and without the sans-serif font
+// family sanitizeSVG gives it, so that its text takes the page's font. It
+// returns an error if src is not a drawing fit to publish.
+func InlineSVG(src []byte, prefix, label string) ([]byte, error) {
+	if !svgIDRe.MatchString(prefix + "x") {
+		return nil, fmt.Errorf("%q cannot begin an id", prefix)
+	}
+	root, err := parseSVG(src)
+	if err != nil {
+		return nil, err
+	}
+	prefixIDs(root, prefix)
+	dropSans(root)
+	root.setAttr("role", "img")
+	root.setAttr("aria-label", label)
+	out := root.bytes()
+	if len(out) > maxSVGBytes {
+		return nil, fmt.Errorf("the drawing is %d bytes, more than %d", len(out), maxSVGBytes)
+	}
+	return out, nil
+}
+
+// svgURLRe is an url() that names an element of the same drawing, as a
+// value spells it.
+var svgURLRe = regexp.MustCompile(`url\(\s*['"]?\s*#([A-Za-z_][\w.:-]*)\s*['"]?\s*\)`)
+
+// prefixIDs puts prefix before the ids of the drawing below n and before
+// the names in its references to them, in href and in url().
+func prefixIDs(n *svgNode, prefix string) {
+	for i, a := range n.attrs {
+		switch {
+		case a.name == "id":
+			n.attrs[i].value = prefix + a.value
+		case a.name == "href":
+			n.attrs[i].value = "#" + prefix + strings.TrimPrefix(strings.TrimSpace(a.value), "#")
+		case strings.Contains(strings.ToLower(a.value), "url("):
+			n.attrs[i].value = svgURLRe.ReplaceAllString(a.value, "url(#"+prefix+"$1)")
+		}
+	}
+	for _, c := range n.children {
+		if c.name != "" {
+			prefixIDs(c, prefix)
+		}
+	}
+}
+
+// dropSans removes the sans-serif font stack below n, which setFonts gave
+// to text in no other family; serif and monospaced text keep theirs.
+func dropSans(n *svgNode) {
+	n.attrs = slices.DeleteFunc(n.attrs, func(a svgAttr) bool { return a.name == "font-family" && a.value == fontSans })
+	for _, c := range n.children {
+		if c.name != "" {
+			dropSans(c)
+		}
+	}
+}
+
 // parseSVG parses src into the tree of what a drawing keeps.
 func parseSVG(src []byte) (*svgNode, error) {
 	if len(src) > maxSVGBytes {
