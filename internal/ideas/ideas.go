@@ -10,6 +10,7 @@ package ideas
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log"
 	"os"
 	"strings"
@@ -29,19 +30,16 @@ type Service struct {
 	log    *log.Logger
 	llm    *llmClient
 	github *githubClient
+	photos *photoClient // nil without OPENAI_API_KEY: figures are diagrams only
+	render renderer     // nil without an SVG renderer: diagrams go unreviewed
 }
 
 // New configures the service from the environment. It returns nil if LLM_API_KEY
 // or GIT_TOKEN is unset, or GIT_REPO is not owner/repo, so a host without
 // secrets still serves the site.
-//
-// The gateway URL is always passed to luxsdk, which would otherwise read
-// LUX_BASE_URL.
 func New(l *log.Logger) *Service {
-	llmBaseURL := cmp.Or(os.Getenv("LLM_BASE_URL"), luxsdk.DefaultBaseURL)
-	llmAPIKey := os.Getenv("LLM_API_KEY")
 	gitToken := os.Getenv("GIT_TOKEN")
-	if llmAPIKey == "" || gitToken == "" {
+	if os.Getenv("LLM_API_KEY") == "" || gitToken == "" {
 		l.Println("publishing is unconfigured, LLM_API_KEY and GIT_TOKEN are required")
 		return nil
 	}
@@ -53,23 +51,53 @@ func New(l *log.Logger) *Service {
 		return nil
 	}
 
-	return &Service{
+	s := newWriter(l)
+	s.github = &githubClient{
+		token:   gitToken,
+		owner:   owner,
+		repo:    repo,
+		name:    cmp.Or(os.Getenv("GIT_COMMITTER_NAME"), "Changkun Ou"),
+		email:   cmp.Or(os.Getenv("GIT_COMMITTER_EMAIL"), "hi+ideas@changkun.de"),
+		baseURL: os.Getenv("GIT_API_URL"),
+	}
+	return s
+}
+
+// NewFigures configures the models and the photos from the environment as
+// New does, without GitHub, for TryFigures. It fails if LLM_API_KEY is
+// unset.
+func NewFigures(l *log.Logger) (*Service, error) {
+	if os.Getenv("LLM_API_KEY") == "" {
+		return nil, errors.New("LLM_API_KEY is unset")
+	}
+	return newWriter(l), nil
+}
+
+// newWriter returns a service with the models of the environment, the
+// photos when OPENAI_API_KEY is set, and the SVG renderer on PATH, if any.
+//
+// The gateway URL is always passed to luxsdk, which would otherwise read
+// LUX_BASE_URL.
+func newWriter(l *log.Logger) *Service {
+	s := &Service{
 		log: l,
 		llm: &llmClient{
-			lux:        luxsdk.New(llmBaseURL, luxsdk.WithAPIKey(llmAPIKey)),
+			lux:        luxsdk.New(cmp.Or(os.Getenv("LLM_BASE_URL"), luxsdk.DefaultBaseURL), luxsdk.WithAPIKey(os.Getenv("LLM_API_KEY"))),
 			model:      cmp.Or(os.Getenv("LLM_MODEL"), defaultModel),
 			titleModel: cmp.Or(os.Getenv("LLM_TITLE_MODEL"), defaultTitleModel),
 			log:        l,
 		},
-		github: &githubClient{
-			token:   gitToken,
-			owner:   owner,
-			repo:    repo,
-			name:    cmp.Or(os.Getenv("GIT_COMMITTER_NAME"), "Changkun Ou"),
-			email:   cmp.Or(os.Getenv("GIT_COMMITTER_EMAIL"), "hi+ideas@changkun.de"),
-			baseURL: os.Getenv("GIT_API_URL"),
-		},
+		render: findRenderer(),
 	}
+	if key := os.Getenv("OPENAI_API_KEY"); key != "" {
+		s.photos = &photoClient{key: key}
+	} else {
+		l.Println("figures are diagrams only, photos need OPENAI_API_KEY")
+	}
+	if s.render == nil {
+		l.Println("figures are not reviewed, no SVG renderer (resvg or rsvg-convert) is on PATH")
+	}
+	return s
 }
 
 // idea is an idea to publish: its content, and its title if it has one.

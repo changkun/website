@@ -21,6 +21,15 @@ var sampleData = map[string]any{
 	promptIdeaInput:        ideaInputData{Title: "T", Content: "C"},
 	promptReference:        referenceData{URL: "https://example.com", Text: "body"},
 	promptTranslatePost:    postData{From: "English", Language: "Chinese"},
+	promptFiguresPlan:      planData{Language: "English", Photos: true},
+	promptFiguresInput:     figuresInputData{Title: "T", Idea: "I", DeepDive: "D"},
+	promptFigureRules:      drawData{Language: "English", Width: 1120},
+	promptFigureDraw:       drawData{Language: "English", Width: 1120},
+	promptFigureInput:      figureInputData{Figure: "{}", DeepDive: "D"},
+	promptFigureReview:     drawData{Language: "English", Width: 1120},
+	promptFigureReviewIn:   figureInputData{Figure: "{}", SVG: "<svg/>"},
+	promptFigureLabels:     languageData{Language: "Chinese"},
+	promptFigurePhoto:      figureSpec{Brief: "A lighthouse on a rock."},
 }
 
 // TestRenderPromptAll renders every template, catching a field renamed in Go

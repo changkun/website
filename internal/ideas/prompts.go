@@ -22,6 +22,15 @@ const (
 	promptIdeaInput        = "idea_input.tmpl"
 	promptReference        = "reference.tmpl"
 	promptTranslatePost    = "translate_post.tmpl"
+	promptFiguresPlan      = "figures_plan.tmpl"
+	promptFiguresInput     = "figures_input.tmpl"
+	promptFigureRules      = "figure_rules.tmpl"
+	promptFigureDraw       = "figure_draw.tmpl"
+	promptFigureInput      = "figure_input.tmpl"
+	promptFigureReview     = "figure_review.tmpl"
+	promptFigureReviewIn   = "figure_review_input.tmpl"
+	promptFigureLabels     = "figure_labels.tmpl"
+	promptFigurePhoto      = "figure_photo.tmpl"
 )
 
 //go:embed prompts/*.tmpl
@@ -62,6 +71,38 @@ type ideaInputData struct {
 type referenceData struct {
 	URL  string
 	Text string
+}
+
+// planData is the data for figures_plan.tmpl: the English name of the
+// deep dive's language, and whether photos can be made.
+type planData struct {
+	Language string
+	Photos   bool
+}
+
+// figuresInputData is the data for figures_input.tmpl: the idea with the
+// pages it links to, and its deep dive.
+type figuresInputData struct {
+	Title    string
+	Idea     string
+	DeepDive string
+}
+
+// drawData is the data for figure_draw.tmpl, figure_rules.tmpl and
+// figure_review.tmpl: the English name of the labels' language, and the
+// width in pixels of the render a review sees.
+type drawData struct {
+	Language string
+	Width    int
+}
+
+// figureInputData is the data for figure_input.tmpl and
+// figure_review_input.tmpl: a figure of the plan as JSON, the deep dive
+// it goes into, and the drawing to review.
+type figureInputData struct {
+	Figure   string
+	DeepDive string
+	SVG      string
 }
 
 // renderPrompt executes the named template. It drops only the newline that

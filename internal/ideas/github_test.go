@@ -75,14 +75,15 @@ type commit struct {
 type fakeGitHub struct {
 	srv *httptest.Server
 
-	mu      sync.Mutex
-	head    int
-	blobs   map[string][]byte
-	trees   map[string][]treeEntry
-	commits map[string]fakeCommit
-	files   map[string]bool // paths in the repository
-	moves   int             // how many ref updates to refuse, as if the branch moved
-	done    []commit
+	mu        sync.Mutex
+	head      int
+	blobs     map[string][]byte
+	trees     map[string][]treeEntry
+	commits   map[string]fakeCommit
+	files     map[string]bool // paths in the repository
+	moves     int             // how many ref updates to refuse, as if the branch moved
+	failBlobs bool            // refuse to store blobs
+	done      []commit
 }
 
 type treeEntry struct {
@@ -129,6 +130,8 @@ func (f *fakeGitHub) serve(t *testing.T) func(http.ResponseWriter, *http.Request
 			return s
 		}
 		switch {
+		case r.Method == "POST" && p == "/git/blobs" && f.failBlobs:
+			http.Error(w, `{"message":"Server Error"}`, http.StatusInternalServerError)
 		case r.Method == "POST" && p == "/git/blobs":
 			data, err := base64.StdEncoding.DecodeString(str("content"))
 			if err != nil {

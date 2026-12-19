@@ -6,6 +6,7 @@ package ideas
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -234,4 +235,144 @@ func answerText(blocks []luxsdk.Block) string {
 		text.WriteString(b.Text)
 	}
 	return strings.TrimSpace(text.String())
+}
+
+// Timeouts of the figure calls. A drawing is a whole SVG document written
+// by the capable model, which takes minutes, and a review may write it
+// again.
+const (
+	planTimeout   = 3 * time.Minute
+	drawTimeout   = 4 * time.Minute
+	reviewTimeout = 4 * time.Minute
+	labelsTimeout = 90 * time.Second
+)
+
+// planFigures asks the capable model which figures would help a reader of
+// deepDive, a deep dive in lang on the idea enriched with its linked
+// pages. photos says whether photos can be made.
+func (c *llmClient) planFigures(ctx context.Context, lang, title, enriched, deepDive string, photos bool) ([]figureSpec, error) {
+	ctx, cancel := context.WithTimeout(ctx, planTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptFiguresPlan, planData{Language: languageName(lang), Photos: photos})
+	if err != nil {
+		return nil, err
+	}
+	user, err := renderPrompt(promptFiguresInput, figuresInputData{Title: title, Idea: enriched, DeepDive: deepDive})
+	if err != nil {
+		return nil, err
+	}
+	raw, err := c.complete(ctx, c.model, system, user, maxTokensLong)
+	if err != nil {
+		return nil, err
+	}
+	var plan struct {
+		Figures []figureSpec `json:"figures"`
+	}
+	if err := decodeJSON(raw, &plan); err != nil {
+		return nil, fmt.Errorf("parse the plan: %w", err)
+	}
+	return plan.Figures, nil
+}
+
+// drawFigure asks the capable model to draw figure, a figure of the plan
+// as JSON, with its labels in lang, and returns its reply.
+func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, drawTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptFigureDraw, drawData{Language: languageName(lang), Width: reviewWidth})
+	if err != nil {
+		return "", err
+	}
+	user, err := renderPrompt(promptFigureInput, figureInputData{Figure: figure, DeepDive: deepDive})
+	if err != nil {
+		return "", err
+	}
+	return c.complete(ctx, c.model, system, user, maxTokensLong)
+}
+
+// reviewFigure shows the capable model a drawing beside its render, as
+// PNG, and returns its reply: OK, or the drawing corrected. It fails if
+// the gateway could not carry the image to the model, since a review
+// without it would be blind.
+func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, png []byte) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptFigureReview, drawData{Language: languageName(lang), Width: reviewWidth})
+	if err != nil {
+		return "", err
+	}
+	user, err := renderPrompt(promptFigureReviewIn, figureInputData{Figure: figure, SVG: string(svg)})
+	if err != nil {
+		return "", err
+	}
+	res, err := c.lux.Generate(ctx, &luxsdk.Request{
+		Model:  c.model,
+		System: []luxsdk.Block{{Type: luxsdk.BlockText, Text: system}},
+		Messages: []luxsdk.Message{{Role: luxsdk.RoleUser, Blocks: []luxsdk.Block{
+			{Type: luxsdk.BlockText, Text: user},
+			{Type: luxsdk.BlockImage, Image: &luxsdk.Image{MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(png)}},
+		}}},
+		MaxTokens: new(int64(maxTokensLong)),
+	})
+	if err != nil {
+		return "", fmt.Errorf("generate: %w", err)
+	}
+	for _, l := range res.Loss {
+		if strings.Contains(l, "image") {
+			return "", fmt.Errorf("the gateway could not carry the render to %s: %v", c.model, res.Loss)
+		}
+	}
+	return answerText(res.Blocks), nil
+}
+
+// translateLabels translates the texts of figures into targetLang, in one
+// call, and returns them in order.
+func (c *llmClient) translateLabels(ctx context.Context, texts []string, targetLang string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, labelsTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptFigureLabels, languageData{Language: languageName(targetLang)})
+	if err != nil {
+		return nil, err
+	}
+	in, err := json.Marshal(texts)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := c.complete(ctx, c.titleModel, system, string(in), maxTokensLong)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	if err := decodeJSON(raw, &out); err != nil {
+		return nil, fmt.Errorf("parse the translations: %w", err)
+	}
+	if len(out) != len(texts) {
+		return nil, fmt.Errorf("%d translations came back for %d texts", len(out), len(texts))
+	}
+	return out, nil
+}
+
+// decodeJSON decodes the JSON object or array in a model's reply into v,
+// taking off a code fence and any words around it, and repairing the
+// escaping models often get wrong.
+func decodeJSON(raw string, v any) error {
+	raw = strings.TrimSpace(llmjson.Unfence(raw))
+	if i := strings.IndexAny(raw, "{["); i > 0 {
+		raw = raw[i:]
+	}
+	if i := strings.LastIndexAny(raw, "}]"); i >= 0 {
+		raw = raw[:i+1]
+	}
+	err := json.Unmarshal([]byte(raw), v)
+	if err == nil {
+		return nil
+	}
+	if err2 := json.Unmarshal([]byte(llmjson.Repair(raw)), v); err2 == nil {
+		return nil
+	}
+	return fmt.Errorf("%w (raw: %.300s)", err, raw)
 }

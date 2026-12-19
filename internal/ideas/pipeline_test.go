@@ -108,6 +108,7 @@ func TestProcessIdeaPublishesBilingual(t *testing.T) {
 		string(translated),                  // detect, polish and translate
 		"three-axioms",                      // slug
 		"这是补充说明。",                           // the deep dive
+		`{"figures":[]}`,                    // the figures: none helps
 		"An English rendering of the note.", // the deep dive, translated
 	)
 	svc, gh := newPipeline(t, g)
@@ -139,8 +140,9 @@ func TestProcessIdeaFallbackPlacesEnglishSource(t *testing.T) {
 		"not json", // detect, polish and translate: unusable
 		"三条公理",     // title, translated
 		"从我自己的经历中总结出的三条公理。", // content, translated
-		"three-axioms", // slug
-		"A deep dive.", // the deep dive
+		"three-axioms",   // slug
+		"A deep dive.",   // the deep dive
+		`{"figures":[]}`, // the figures: none helps
 		"这是对补充说明的中文翻译。", // the deep dive, translated
 	)
 	svc, gh := newPipeline(t, g)
@@ -243,7 +245,7 @@ func TestProcessIdeaWithFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal reply: %v", err)
 	}
-	g := newScriptedGateway(t, string(translated), "three-axioms", "这是补充说明。", "An English rendering of the note.")
+	g := newScriptedGateway(t, string(translated), "three-axioms", "这是补充说明。", `{"figures":[]}`, "An English rendering of the note.")
 	svc, gh := newPipeline(t, g)
 	sha, err := svc.Upload(context.Background(), []byte("PNG"))
 	if err != nil {
@@ -268,5 +270,81 @@ func TestProcessIdeaWithFiles(t *testing.T) {
 	assertContains(t, "the zh block", zh, "![](fig.png)")
 	if strings.Count(zh, "fig.png") != 1 {
 		t.Errorf("the zh block shows the figure %d times, want once", strings.Count(zh, "fig.png"))
+	}
+}
+
+// TestProcessIdeaWithFigure checks that a diagram the figures step makes is
+// committed beside the idea in both languages and shown in both deep dives,
+// in place of the figure the translation carried.
+func TestProcessIdeaWithFigure(t *testing.T) {
+	const deepDive = "**背景**\n\n诚实节点必须达成一致。\n\n**开放问题**\n\n分歧能否成为信号？"
+	translated, err := json.Marshal(translateResult{
+		Lang:              "zh",
+		PolishedTitle:     "三条公理",
+		PolishedContent:   zhIdea,
+		TranslatedTitle:   "Three Axioms",
+		TranslatedContent: "Three axioms drawn from my own experience.",
+	})
+	if err != nil {
+		t.Fatalf("marshal reply: %v", err)
+	}
+	g := newScriptedGateway(t,
+		string(translated), // detect, polish and translate
+		"three-axioms",     // slug
+		deepDive,           // the deep dive
+		`{"figures":[{"kind":"diagram","after":"诚实节点必须","caption":"两个节点。","alt":"两个方框。","brief":"两个方框。"}]}`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><text x="40" y="60" font-size="22">诚实节点</text></svg>`,
+		`["Two nodes.","Two boxes.","Honest node"]`, // the figure's texts, translated
+		"**Context**\n\nHonest nodes must agree.\n\n![](fig-1.zh.svg)\n\n**Open Questions**\n\nCan disagreement be a signal?",
+	)
+	svc, gh := newPipeline(t, g)
+
+	svc.processIdea(idea{Title: "三条公理", Content: zhIdea}, nil)
+
+	got := gh.got()
+	if len(got) != 3 {
+		t.Fatalf("committed %d file(s), want index.md and two drawings: %+v", len(got), got)
+	}
+	for i, want := range []string{"-three-axioms/index.md", "-three-axioms/fig-1.en.svg", "-three-axioms/fig-1.zh.svg"} {
+		if !strings.HasSuffix(got[i].path, want) {
+			t.Errorf("path %d = %q, want …%s", i, got[i].path, want)
+		}
+	}
+	if !strings.Contains(got[1].content, ">Honest node</text>") || !strings.Contains(got[2].content, ">诚实节点</text>") {
+		t.Errorf("the drawings are not labelled in their languages:\n%s\n%s", got[1].content, got[2].content)
+	}
+	en, zh := splitLanguages(t, got[0].content)
+	assertContains(t, "the zh block", zh, "诚实节点必须达成一致。\n\n![两个方框。](fig-1.zh.svg \"两个节点。\")\n\n**开放问题**")
+	assertContains(t, "the en block", en, "Honest nodes must agree.\n\n![Two boxes.](fig-1.en.svg \"Two nodes.\")\n\n**Open Questions**")
+	if strings.Contains(en, "zh.svg") {
+		t.Errorf("the en block shows the Chinese drawing:\n%s", en)
+	}
+}
+
+// TestProcessIdeaFigureUnstored checks that an idea whose figures cannot be
+// stored publishes without them.
+func TestProcessIdeaFigureUnstored(t *testing.T) {
+	translated, err := json.Marshal(translateResult{
+		Lang: "zh", PolishedTitle: "三条公理", PolishedContent: zhIdea,
+		TranslatedTitle: "Three Axioms", TranslatedContent: "Three axioms.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := newScriptedGateway(t,
+		string(translated), "three-axioms", "这是补充说明。",
+		`{"figures":[{"kind":"diagram","after":"这是","caption":"节点。","brief":"方框。"}]}`,
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><text x="40" y="60">节点</text></svg>`,
+		`["Nodes.","Node"]`,
+		"An English rendering of the note.",
+	)
+	svc, gh := newPipeline(t, g)
+	gh.failBlobs = true
+
+	svc.processIdea(idea{Title: "三条公理", Content: zhIdea}, nil)
+
+	got := gh.got()
+	if len(got) != 1 || strings.Contains(got[0].content, "fig-") {
+		t.Fatalf("committed %+v, want the idea alone without figures", got)
 	}
 }

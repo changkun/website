@@ -225,6 +225,28 @@ func hasProse(part string) bool { return letters(proseOf(part)) > 0 }
 // blank lines outside fenced code and blocks of math, starting a new part
 // at a heading once a part is half full.
 func splitPost(body string, max int) []string {
+	var parts []string
+	var b strings.Builder
+	for _, blk := range splitBlocks(body) {
+		heading := strings.HasPrefix(blk, "#")
+		if b.Len() > 0 && (b.Len()+len(blk) > max || heading && b.Len() > max/2) {
+			parts = append(parts, b.String())
+			b.Reset()
+		}
+		if b.Len() > 0 {
+			b.WriteString("\n\n")
+		}
+		b.WriteString(blk)
+	}
+	if b.Len() > 0 {
+		parts = append(parts, b.String())
+	}
+	return parts
+}
+
+// splitBlocks splits markdown into its blocks: the runs of lines between
+// blank lines outside fenced code and blocks of math.
+func splitBlocks(body string) []string {
 	var blocks, cur []string
 	fence, math := "", false
 	flush := func() {
@@ -260,22 +282,5 @@ func splitPost(body string, max int) []string {
 		}
 	}
 	flush()
-
-	var parts []string
-	var b strings.Builder
-	for _, blk := range blocks {
-		heading := strings.HasPrefix(blk, "#")
-		if b.Len() > 0 && (b.Len()+len(blk) > max || heading && b.Len() > max/2) {
-			parts = append(parts, b.String())
-			b.Reset()
-		}
-		if b.Len() > 0 {
-			b.WriteString("\n\n")
-		}
-		b.WriteString(blk)
-	}
-	if b.Len() > 0 {
-		parts = append(parts, b.String())
-	}
-	return parts
+	return blocks
 }

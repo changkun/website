@@ -1,0 +1,20 @@
+The drawing:
+- It shows one idea plainly: the fewest elements that make the point, aligned to a grid, with generous space between them. Leave out whatever does not help a reader understand.
+- Labels are in {{.Language}}, a few words each, set horizontally. A label sits wholly inside the drawing and clear of every other label, line and shape, with room to spare: the labels may later be translated into a language that needs more room.
+- Text is 20 to 26 units high, never below 18. Add no title: the caption under the figure says what it shows.
+- A label with two lines is one <text> with a <tspan x="..." dy="1.25em"> for each line, each line a phrase of its own.
+- In a chart, the axes are labelled with the quantity and its unit, only the numbers given are plotted, exactly, and each bar or point carries its value when there are few. In a plot of a function, the axes are labelled and the curve is smooth.
+- In mathematics, variables are in italic (font-style="italic"), symbols are Unicode characters (× ≤ ≥ ∑ √ θ ²), and subscripts are a smaller <tspan> with baseline-shift="sub".
+
+Size:
+- The root is <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 H">, with H between 240 and 840 as the content needs, and no width or height.
+- The figure is shown 560 pixels wide on a computer and about 320 on a phone, where text 20 units high reads as 11 pixels; a reader can open it larger. Keep everything at least 16 units inside the edges: nothing may be cut off.
+
+Colors:
+- The background is transparent: no background rectangle.
+- Text and lines are ink, #1a1a1a; secondary text, guides and axes are #6b6b6b. Use at most two accents, from #2563eb (blue), #dc2626 (red), #059669 (green), #d97706 (amber) and #7c3aed (violet), and for fills their light tints, #dbeafe, #fee2e2, #d1fae5, #fef3c7 and #ede9fe. The site inverts the figure on its dark theme, so these colors keep their contrast there.
+- Color is never the only difference between two things: label them.
+
+Allowed: the elements svg, g, defs, path, rect, circle, ellipse, line, polyline, polygon, text, tspan, marker, linearGradient, radialGradient, stop, clipPath and mask, with presentation attributes such as fill, stroke, stroke-width, stroke-dasharray, font-size, font-weight, font-style, text-anchor and dominant-baseline. An arrowhead is a <marker> in <defs>, referred to as marker-end="url(#arrow)". Set font-family only to sans-serif, serif or monospace; the site chooses the fonts.
+
+Not allowed, and a drawing that has any of them is thrown away: script, event handlers, links, images, foreignObject, animation, filters, <use>, <style> elements, CSS classes, external fonts, and any reference to a file or address; url() may name only an element of the drawing itself.

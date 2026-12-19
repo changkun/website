@@ -11,16 +11,22 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
+
+// processTimeout bounds the whole of processIdea. Its steps have their own
+// timeouts, and the figures step alone may take figuresTimeout; the rest
+// leaves room to translate the deep dive and commit after it.
+const processTimeout = 30 * time.Minute
 
 // processIdea turns an idea into a bilingual post and commits it with files
 // beside it. It runs in the background and reports only to the log. The
 // steps run in the order of their model calls, which the tests script by
 // position.
 func (s *Service) processIdea(req idea, files []Attachment) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), processTimeout)
 	defer cancel()
 
 	// Linked pages inform the title and the deep dive. Translation and the
@@ -59,7 +65,13 @@ func (s *Service) processIdea(req idea, files []Attachment) {
 		content: content,
 		files:   files,
 	}
-	p.augmented = s.augment(ctx, lang, req.Title, enriched)
+	var taken []string
+	for _, f := range files {
+		taken = append(taken, f.Name)
+	}
+	var figs []Attachment
+	p.augmented, figs = s.augment(ctx, lang, req.Title, enriched, taken)
+	p.files = append(slices.Clone(p.files), figs...)
 
 	if err := s.github.create(ctx, p.root(), p.repoFiles(buildMarkdown(p)), sanitizeCommitMsg("ideas: "+title.en)); err != nil {
 		s.log.Printf("GitHub commit failed: %v", err)
@@ -135,27 +147,44 @@ func (s *Service) slug(ctx context.Context, titleEn string) string {
 	return slug
 }
 
-// augment writes the deep dive and returns it in both languages. If a call
-// fails, the post publishes without the deep dive or its translation.
-func (s *Service) augment(ctx context.Context, lang, title, enriched string) bilingual {
+// augment writes the deep dive and its figures, and returns the deep dive
+// in both languages and the figures' files, stored as blobs, as
+// attachments. taken are the names of the files beside the idea. A figure
+// goes into the deep dive only once its files are stored, and before the
+// deep dive is translated, so the translation places it too. If a call
+// fails, the post publishes without the deep dive, its translation, or its
+// figures.
+func (s *Service) augment(ctx context.Context, lang, title, enriched string, taken []string) (bilingual, []Attachment) {
 	s.log.Printf("augmenting idea: %s", title)
 	source, err := s.llm.augment(ctx, lang, title, enriched)
 	if err != nil {
 		s.log.Printf("LLM augmentation failed, publishing without augmentation: %v", err)
-		return bilingual{}
+		return bilingual{}, nil
 	}
 	if source == "" {
-		return bilingual{}
+		return bilingual{}, nil
 	}
+
+	figs := s.figures(ctx, lang, title, enriched, source, taken)
+	atts, err := s.storeFigures(ctx, figs)
+	if err != nil {
+		s.log.Printf("figures: none published, storing them failed: %v", err)
+		figs, atts = nil, nil
+	}
+	source, _ = placeFigures(source, figs, lang)
 
 	target := otherLang(lang)
 	s.log.Printf("translating augmented content to %s...", target)
-	translated, err := s.llm.translateContent(ctx, source, target)
+	translated, err := s.llm.translateContent(ctx, bareFigures(source, figs, lang), target)
 	if err != nil {
 		s.log.Printf("augmented translation failed: %v", err)
 		translated = ""
 	}
-	return inLang(lang, source, translated)
+	if translated != "" {
+		translated = keepFigures(translated, figs, target)
+	}
+	dd := inLang(lang, source, translated)
+	return dd, shownIn(atts, dd)
 }
 
 // Limits on what linked pages add to a prompt.
