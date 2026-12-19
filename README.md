@@ -238,8 +238,8 @@ never code, one file for both languages:
 
 ```json
 {"control": "play", "duration": 0.8, "hold": 1.5, "frames": [
-  {"label": {"en": "Start", "zh": "开始"}, "set": {}},
-  {"label": {"en": "It moves", "zh": "它移动"}, "set": {"walker": {"transform": "translate(120 0)"}}}
+  {"label": {"en": "Start", "zh": "..."}, "set": {}},
+  {"label": {"en": "It moves", "zh": "..."}, "set": {"walker": {"transform": "translate(120 0)"}}}
 ]}
 ```
 
