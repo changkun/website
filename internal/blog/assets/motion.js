@@ -156,7 +156,17 @@
       });
       return cur.slice();
     });
-    return { keys: keys, states: states };
+    // jumps[j][i] is whether key i jumps on the way into frame j, rather
+    // than moving there. A list that is not one of ids the frame sets is
+    // left out as a whole.
+    var jumps = frames.map(function (f) {
+      var ids = f.jump;
+      var ok = Array.isArray(ids) && ids.length <= 64 && ids.every(function (id) {
+        return typeof id === 'string' && own(f.set, id);
+      });
+      return keys.map(function (k) { return ok && ids.indexOf(k.id) >= 0; });
+    });
+    return { keys: keys, states: states, jumps: jumps };
   }
 
   // identity is the transform that leaves an element as it is, written
@@ -231,7 +241,7 @@
   function play(fig, img, svgText, m) {
     var prefix = 'motion' + (++mounted) + '-';
     var d = drawing(svgText, prefix);
-    var k = keyframes(m, d), keys = k.keys, states = k.states;
+    var k = keyframes(m, d), keys = k.keys, states = k.states, jumps = k.jumps;
     var lang = langOf(fig);
     var T = function (en, zh) { return lang === 'zh' ? zh : en; };
     var frames = m.frames, n = frames.length;
@@ -259,9 +269,11 @@
       labels[i].classList.add('on');
       shown = i;
     }
-    function apply(i, j, t) {
+    // apply shows the drawing at t of the way from frame i to frame j. What
+    // jumps on the way into frame j takes its new value at cut.
+    function apply(i, j, t, cut) {
       keys.forEach(function (k, x) {
-        var v = mix(k.attr, states[i][x], states[j][x], t);
+        var v = jumps[j][x] && i !== j ? (t < cut ? states[i][x] : states[j][x]) : mix(k.attr, states[i][x], states[j][x], t);
         if (v === null) k.el.removeAttribute(k.attr);
         else k.el.setAttribute(k.attr, v);
       });
@@ -280,7 +292,7 @@
         var i = 0;
         while (i < n - 2 && v > at[i + 1]) i++;
         var t = (v - at[i]) / (at[i + 1] - at[i]);
-        apply(i, i + 1, Math.max(0, Math.min(1, t)));
+        apply(i, i + 1, Math.max(0, Math.min(1, t)), 0.5);
         var near = i;
         at.forEach(function (a, k) { if (Math.abs(a - v) < Math.abs(at[near] - v)) near = k; });
         label(near);
@@ -296,7 +308,7 @@
       var cur = 0, moving = false, clock = 0;
       var readout = ifig.el('span', { class: 'ifig-readout' });
       var show = function (i) {
-        apply(i, i, 0);
+        apply(i, i, 0, 0);
         label(i);
         readout.textContent = (i + 1) + ' / ' + n;
       };
@@ -319,7 +331,8 @@
           readout.textContent = (cur + 2) + ' / ' + n;
         }
         var t = Math.min(clock / duration, 1);
-        apply(cur, cur + 1, ease(t));
+        // What jumps does so as the move begins, with the label.
+        apply(cur, cur + 1, ease(t), 0);
         if (t >= 1) { cur++; moving = false; clock = 0; }
         return true;
       });
