@@ -516,7 +516,7 @@ var (
 	// domain matches a link whose text is an address without a scheme,
 	// such as example.org/page. Addresses are written in lower case, which
 	// tells them from a file's name, such as DarkForest.lean.
-	approx = regexp.MustCompile(`~\s?([0-9$])`)
+	approx = regexp.MustCompile(`(^|[^0-9%\s]\s?)~\s?([0-9$])`)
 	domain = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(/\S*)?$`)
 )
 
@@ -550,16 +550,19 @@ func clean(s, lang string) string {
 	// Markdown's emphasis that did not take, as next to Chinese
 	// punctuation, where the page shows its asterisks.
 	s = strings.ReplaceAll(s, "**", "")
-	// A tilde before a number is "about", which a voice may not know.
+	// A tilde before a number is "about", which a voice may not know;
+	// between two numbers, as in 3~5, it is a range and stays.
 	about := "about "
 	if lang == "zh" {
 		about = "约"
 	}
-	s = approx.ReplaceAllString(s, about+"$1")
+	s = approx.ReplaceAllString(s, "${1}"+about+"${2}")
 	s = strings.Map(func(r rune) rune {
-		// Emoji and other pictographs, and what joins and styles them:
-		// a voice names them or stumbles.
-		if unicode.Is(unicode.So, r) || r == '\u200D' || r >= '\uFE00' && r <= '\uFE0F' {
+		// Emoji and pictographs, and what joins and styles them: a voice
+		// names them or stumbles. Symbols a reader says, such as ° or ©,
+		// stay.
+		if r >= 0x1F000 && r <= 0x1FAFF || r >= 0x2600 && r <= 0x27BF ||
+			r == '\u200D' || r >= '\uFE00' && r <= '\uFE0F' || r == '\u21A9' {
 			return -1
 		}
 		return r

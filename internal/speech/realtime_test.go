@@ -221,7 +221,7 @@ func TestRealtimeSpeaksPassagesInOrder(t *testing.T) {
 		audio["input"].(map[string]any)["turn_detection"] != nil ||
 		fmt.Sprint(audio["output"]) != "map[format:map[rate:24000 type:audio/pcm] voice:marin]" ||
 		fmt.Sprint(set["reasoning"]) != "map[effort:minimal]" ||
-		!strings.Contains(set["instructions"].(string), "Mandarin") {
+		set["instructions"] != instructions {
 		t.Errorf("settings %v", set)
 	}
 }
@@ -284,6 +284,20 @@ func TestRealtimeFailures(t *testing.T) {
 	}
 	if _, err := s.Say(ctx, "Text."); err == nil || errors.Is(err, errStop) || !strings.Contains(err.Error(), "incomplete max_output_tokens") {
 		t.Errorf("a response cut short: %v", err)
+	}
+	s.Close()
+
+	// A response that failed for a spent quota stops all speaking too.
+	sv = &service{fail: fails(
+		map[string]any{"type": "response.created", "response": map[string]any{"id": "resp_1"}},
+		map[string]any{"type": "response.done", "response": map[string]any{"id": "resp_1", "status": "failed", "status_details": map[string]any{"type": "failed", "error": map[string]any{"type": "insufficient_quota", "code": "insufficient_quota"}}}},
+	)}
+	s, err = realtime(t, sv).Open(ctx, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Say(ctx, "Text."); !errors.Is(err, errStop) {
+		t.Errorf("a response failed for a spent quota: %v", err)
 	}
 	s.Close()
 

@@ -87,11 +87,14 @@ func TestWorkerFollowsTheCheckout(t *testing.T) {
 	clk := &clock{t: time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)}
 	w.now = clk.now
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		w.Run(ctx)
 		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
 	}()
 
 	made := func(path, lang string) bool { return m.store.manifest(path, lang) != nil }
@@ -132,8 +135,6 @@ func TestWorkerFollowsTheCheckout(t *testing.T) {
 	if spent := DailyBudget - w.budget.Left(); spent != sent {
 		t.Errorf("the budget has %d characters spent, the voice was sent %d", spent, sent)
 	}
-	cancel()
-	<-done
 }
 
 func TestWorkerTriesAFailedPageTheNextDay(t *testing.T) {
@@ -150,8 +151,16 @@ func TestWorkerTriesAFailedPageTheNextDay(t *testing.T) {
 	clk := &clock{t: time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)}
 	w.now = clk.now
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go w.Run(ctx)
+	done := make(chan struct{})
+	go func() {
+		w.Run(ctx)
+		close(done)
+	}()
+	// The worker stops before the test's folder is removed.
+	defer func() {
+		cancel()
+		<-done
+	}()
 
 	within(t, "the first pass", func() bool { return m.store.manifest("/posts/x/", "zh") != nil })
 	time.Sleep(30 * time.Millisecond)

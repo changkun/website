@@ -71,7 +71,7 @@ func Estimate(chunks []Chunk, lang string) Usage {
 		t := textTokens(c.Text)
 		u.OutAudio += int(Seconds(c.Text) * audioTokensPerSecond)
 		u.OutText += t
-		u.InText += textTokens(instructions(lang)) + 2*prev + t
+		u.InText += textTokens(instructions) + 2*prev + t
 		prev = t
 	}
 	return u

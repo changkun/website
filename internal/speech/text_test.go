@@ -127,7 +127,8 @@ func TestCitationsAreLeftOut(t *testing.T) {
 func TestInlineTextIsTidied(t *testing.T) {
 	for _, c := range []struct{ lang, in, want string }{
 		{"en", `Costs <code>$5</code> and calls on_call_tool, <code>on_list_tools</code>.`, "Costs $5 and calls on_call_tool, on list tools."},
-		{"en", `It grew to ~45% 🤯!`, "It grew to about 45%!"},
+		{"en", `It grew to ~45% 🤯! In 3~5 days, at 25°C.`, "It grew to about 45%! In 3~5 days, at 25°C."},
+		{"en", `~10 a day ✅, 3 ~ 5 a week.`, "about 10 a day, 3 ~ 5 a week."},
 		{"zh", `**“规范推断”**是~16%。`, "“规范推断”是约16%。"},
 		{"en", `Price \$10–20 daily, and $10–20 daily overages. One team's $7,000 bill.`, "Price $10–20 daily, and $10–20 daily overages. One team's $7,000 bill."},
 		{"en", `The value $x^2 + 1$ grows.`, "The value x squared plus 1 grows."},
