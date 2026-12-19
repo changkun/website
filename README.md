@@ -273,7 +273,8 @@ CPU priority so that the site goes first. After an edit, only the chunks
 whose text changed are spoken again, usually one or two; the rest keep
 their clips, and the page's audio is joined again. The audio before the
 edit stays, for readers who still have the old manifest; older versions
-are deleted. A page that fails is tried again the next day.
+are deleted. A page that fails, or a pass that cannot reach the voice, is
+tried again an hour later.
 
 The server sends at most 400,000 characters a day to the voice
 (`speech.DailyBudget`). At the published prices that is about $13 of
