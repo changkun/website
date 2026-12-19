@@ -210,7 +210,7 @@ The files are in `AUDIO_DIR`, `/data/audio` by default, served at
 | `clips/<id>.mp3` | One chunk. The id is a hash of its text, language and voice, so a clip is never rewritten |
 | `<key>.<lang>.<sum>.mp3` | A page's audio in one language. `<key>` is the page's address with `--` for `/`, such as `posts--x`; `<sum>` changes when the audio does |
 | `<key>.<lang>.json` | The manifest: the audio's file name, its length, and where each chunk begins |
-| `budget.json` | How many characters were sent to the voice today |
+| `budget.json` | How many characters were sent to the voice today. Not served |
 
 The server makes the audio itself when `OPENAI_API_KEY` is set, `WWW_DIR`
 holds the blog's checkout, and `lame` is installed, as it is in the image.
