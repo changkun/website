@@ -241,10 +241,11 @@ func answerText(blocks []luxsdk.Block) string {
 // by the capable model, which takes minutes, and a review may write it
 // again.
 const (
-	planTimeout   = 3 * time.Minute
-	drawTimeout   = 4 * time.Minute
-	reviewTimeout = 4 * time.Minute
-	labelsTimeout = 90 * time.Second
+	planTimeout      = 3 * time.Minute
+	drawTimeout      = 4 * time.Minute
+	reviewTimeout    = 4 * time.Minute
+	labelsTimeout    = 2 * time.Minute
+	proofreadTimeout = 3 * time.Minute
 )
 
 // planFigures asks the capable model which figures would help a reader of
@@ -308,13 +309,97 @@ func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, 
 	if err != nil {
 		return "", err
 	}
+	return c.look(ctx, system, []luxsdk.Block{
+		{Type: luxsdk.BlockText, Text: user},
+		pngBlock(png),
+	})
+}
+
+// translateLabels translates the texts of figures in req into
+// targetLang, in one call, and returns each text's runs by its key. A key
+// the reply lacks is missing from the map.
+func (c *llmClient) translateLabels(ctx context.Context, req labelsRequest, targetLang string) (map[string][]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, labelsTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptFigureLabels, languageData{Language: languageName(targetLang)})
+	if err != nil {
+		return nil, err
+	}
+	in, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := c.complete(ctx, c.titleModel, system, string(in), maxTokensLong)
+	if err != nil {
+		return nil, err
+	}
+	var got map[string]runs
+	if err := decodeJSON(raw, &got); err != nil {
+		return nil, fmt.Errorf("parse the translations: %w", err)
+	}
+	out := make(map[string][]string, len(got))
+	for k, v := range got {
+		out[k] = v
+	}
+	return out, nil
+}
+
+// runs are the runs of a text, as a model writes them: a JSON array of
+// strings or numbers, or one string or number for a text of one run.
+type runs []string
+
+func (r *runs) UnmarshalJSON(b []byte) error {
+	var many []numText
+	if err := json.Unmarshal(b, &many); err == nil {
+		*r = make(runs, len(many))
+		for i, s := range many {
+			(*r)[i] = string(s)
+		}
+		return nil
+	}
+	var one numText
+	if err := json.Unmarshal(b, &one); err != nil {
+		return err
+	}
+	*r = runs{string(one)}
+	return nil
+}
+
+// proofreadFigure shows the capable model a drawing whose labels were
+// translated into lang, with the labels marked in its source, beside its
+// render, and returns its reply: OK, or the labels it changes as JSON.
+func (c *llmClient) proofreadFigure(ctx context.Context, lang, figure, svg, labels string, png []byte) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, proofreadTimeout)
+	defer cancel()
+
+	system, err := renderPrompt(promptFigureProofread, drawData{Language: languageName(lang), Width: reviewWidth})
+	if err != nil {
+		return "", err
+	}
+	user, err := renderPrompt(promptFigureProofreadIn, proofreadInputData{Figure: figure, SVG: svg, Labels: labels})
+	if err != nil {
+		return "", err
+	}
+	return c.look(ctx, system, []luxsdk.Block{
+		{Type: luxsdk.BlockText, Text: user},
+		pngBlock(png),
+	})
+}
+
+// pngBlock is a PNG image as a block of a message.
+func pngBlock(png []byte) luxsdk.Block {
+	return luxsdk.Block{Type: luxsdk.BlockImage, Image: &luxsdk.Image{MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(png)}}
+}
+
+// look sends the capable model a message of text and images, and returns
+// its reply. It fails if the gateway could not carry an image to the
+// model, since a reply without it would be blind.
+func (c *llmClient) look(ctx context.Context, system string, blocks []luxsdk.Block) (string, error) {
 	res, err := c.lux.Generate(ctx, &luxsdk.Request{
-		Model:  c.model,
-		System: []luxsdk.Block{{Type: luxsdk.BlockText, Text: system}},
-		Messages: []luxsdk.Message{{Role: luxsdk.RoleUser, Blocks: []luxsdk.Block{
-			{Type: luxsdk.BlockText, Text: user},
-			{Type: luxsdk.BlockImage, Image: &luxsdk.Image{MediaType: "image/png", Data: base64.StdEncoding.EncodeToString(png)}},
-		}}},
+		Model:     c.model,
+		System:    []luxsdk.Block{{Type: luxsdk.BlockText, Text: system}},
+		Messages:  []luxsdk.Message{{Role: luxsdk.RoleUser, Blocks: blocks}},
 		MaxTokens: new(int64(maxTokensLong)),
 	})
 	if err != nil {
@@ -326,34 +411,6 @@ func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, 
 		}
 	}
 	return answerText(res.Blocks), nil
-}
-
-// translateLabels translates the texts of figures into targetLang, in one
-// call, and returns them in order.
-func (c *llmClient) translateLabels(ctx context.Context, texts []string, targetLang string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(ctx, labelsTimeout)
-	defer cancel()
-
-	system, err := renderPrompt(promptFigureLabels, languageData{Language: languageName(targetLang)})
-	if err != nil {
-		return nil, err
-	}
-	in, err := json.Marshal(texts)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := c.complete(ctx, c.titleModel, system, string(in), maxTokensLong)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	if err := decodeJSON(raw, &out); err != nil {
-		return nil, fmt.Errorf("parse the translations: %w", err)
-	}
-	if len(out) != len(texts) {
-		return nil, fmt.Errorf("%d translations came back for %d texts", len(out), len(texts))
-	}
-	return out, nil
 }
 
 // decodeJSON decodes the JSON object or array in a model's reply into v,

@@ -294,7 +294,7 @@ func TestProcessIdeaWithFigure(t *testing.T) {
 		deepDive,           // the deep dive
 		`{"figures":[{"kind":"diagram","after":"诚实节点必须","caption":"两个节点。","alt":"两个方框。","brief":"两个方框。"}]}`,
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><text x="40" y="60" font-size="22">诚实节点</text></svg>`,
-		`["Two nodes.","Two boxes.","Honest node"]`, // the figure's texts, translated
+		`{"1":["Two nodes."],"2":["Two boxes."],"3":["Honest node"]}`, // the figure's texts, translated
 		"**Context**\n\nHonest nodes must agree.\n\n![](fig-1.zh.svg)\n\n**Open Questions**\n\nCan disagreement be a signal?",
 	)
 	svc, gh := newPipeline(t, g)
@@ -335,7 +335,7 @@ func TestProcessIdeaFigureUnstored(t *testing.T) {
 		string(translated), "three-axioms", "这是补充说明。",
 		`{"figures":[{"kind":"diagram","after":"这是","caption":"节点。","brief":"方框。"}]}`,
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><text x="40" y="60">节点</text></svg>`,
-		`["Nodes.","Node"]`,
+		`{"1":["Nodes."],"2":["Nodes."],"3":["Node"]}`,
 		"An English rendering of the note.",
 	)
 	svc, gh := newPipeline(t, g)

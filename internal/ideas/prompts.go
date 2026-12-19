@@ -13,24 +13,26 @@ import (
 
 // Template names in prompts/.
 const (
-	promptAugment          = "augment.tmpl"
-	promptTitle            = "title.tmpl"
-	promptDetectTranslate  = "detect_translate.tmpl"
-	promptSlug             = "slug.tmpl"
-	promptTranslateTitle   = "translate_title.tmpl"
-	promptTranslateContent = "translate_content.tmpl"
-	promptIdeaInput        = "idea_input.tmpl"
-	promptReference        = "reference.tmpl"
-	promptTranslatePost    = "translate_post.tmpl"
-	promptFiguresPlan      = "figures_plan.tmpl"
-	promptFiguresInput     = "figures_input.tmpl"
-	promptFigureRules      = "figure_rules.tmpl"
-	promptFigureDraw       = "figure_draw.tmpl"
-	promptFigureInput      = "figure_input.tmpl"
-	promptFigureReview     = "figure_review.tmpl"
-	promptFigureReviewIn   = "figure_review_input.tmpl"
-	promptFigureLabels     = "figure_labels.tmpl"
-	promptFigurePhoto      = "figure_photo.tmpl"
+	promptAugment           = "augment.tmpl"
+	promptTitle             = "title.tmpl"
+	promptDetectTranslate   = "detect_translate.tmpl"
+	promptSlug              = "slug.tmpl"
+	promptTranslateTitle    = "translate_title.tmpl"
+	promptTranslateContent  = "translate_content.tmpl"
+	promptIdeaInput         = "idea_input.tmpl"
+	promptReference         = "reference.tmpl"
+	promptTranslatePost     = "translate_post.tmpl"
+	promptFiguresPlan       = "figures_plan.tmpl"
+	promptFiguresInput      = "figures_input.tmpl"
+	promptFigureRules       = "figure_rules.tmpl"
+	promptFigureDraw        = "figure_draw.tmpl"
+	promptFigureInput       = "figure_input.tmpl"
+	promptFigureReview      = "figure_review.tmpl"
+	promptFigureReviewIn    = "figure_review_input.tmpl"
+	promptFigureLabels      = "figure_labels.tmpl"
+	promptFigureProofread   = "figure_proofread.tmpl"
+	promptFigureProofreadIn = "figure_proofread_input.tmpl"
+	promptFigurePhoto       = "figure_photo.tmpl"
 )
 
 //go:embed prompts/*.tmpl
@@ -103,6 +105,15 @@ type figureInputData struct {
 	Figure   string
 	DeepDive string
 	SVG      string
+}
+
+// proofreadInputData is the data for figure_proofread_input.tmpl: a
+// figure of the plan as JSON, its translated drawing with its labels
+// marked, and the labels as JSON.
+type proofreadInputData struct {
+	Figure string
+	SVG    string
+	Labels string
 }
 
 // renderPrompt executes the named template. It drops only the newline that

@@ -7,6 +7,7 @@ package ideas
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
@@ -144,18 +145,92 @@ func TestTranslateSVG(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Honest node", "Byzantine", "node & liar", "along the curve", "f < n/3"}
-	if strings.Join(labels, "|") != strings.Join(want, "|") {
-		t.Fatalf("svgLabels() = %q, want %q", labels, want)
+	var got []string
+	for _, l := range labels {
+		got = append(got, fmt.Sprintf("%d:%s", l.index, strings.Join(l.runs, "/")))
 	}
-	zh, err := translateSVG(svg, map[string]string{"Honest node": "诚实节点", "node & liar": "节点与<说谎者>"})
+	want := "0:Honest node 1:Byzantine/node & liar 2:along the curve 3:f < n/3"
+	if strings.Join(got, " ") != want {
+		t.Fatalf("svgLabels() = %q, want %q", strings.Join(got, " "), want)
+	}
+	zh, err := translateSVG(svg, map[int][]string{0: {"诚实节点"}, 1: {"拜占庭", "节点与<说谎者>"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{">诚实节点</text>", ">节点与&lt;说谎者&gt;</tspan>", ">Byzantine</tspan>"} {
+	for _, w := range []string{">诚实节点</text>", ">节点与&lt;说谎者&gt;</tspan>", ">拜占庭</tspan>", ">along the curve</textPath>"} {
 		if !strings.Contains(string(zh), w) {
 			t.Errorf("the translated drawing is missing %q:\n%s", w, zh)
 		}
+	}
+	if _, err := translateSVG(svg, map[int][]string{1: {"拜占庭节点"}}); err == nil {
+		t.Error("translateSVG() took one run for a label of two")
+	}
+	if _, err := translateSVG(svg, map[int][]string{9: {"x"}}); err == nil {
+		t.Error("translateSVG() took a label the drawing does not have")
+	}
+}
+
+// TestTranslateSVGPerElement checks that the same words in two labels are
+// translated apart, and that a label in two lines keeps each part of its
+// translation in its own line.
+func TestTranslateSVGPerElement(t *testing.T) {
+	src := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300">` +
+		`<text x="140" y="80" text-anchor="middle"><tspan x="140">Update GP on</tspan><tspan x="140" dy="1.25em">latent utility f(x)</tspan></text>` +
+		`<text x="40" y="280">latent utility f(x)</text></svg>`
+	svg, err := sanitizeSVG([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	zh, err := translateSVG(svg, map[int][]string{0: {"用潜在效用 f(x)", "更新 GP"}, 1: {"潜在效用 f(x)"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{
+		`<tspan x="140">用潜在效用 f(x)</tspan><tspan x="140" dy="1.25em">更新 GP</tspan>`,
+		`<text x="40" y="280">潜在效用 f(x)</text>`,
+	} {
+		if !strings.Contains(string(zh), w) {
+			t.Errorf("the translated drawing is missing %q:\n%s", w, zh)
+		}
+	}
+}
+
+// TestRelineSVG checks that a label set in lines takes more or fewer
+// lines, centred where it was, and that a label set otherwise keeps its
+// number of runs.
+func TestRelineSVG(t *testing.T) {
+	src := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300">` +
+		`<text x="100" y="60" font-size="20">一行很长的标签</text>` +
+		`<text x="300" y="60"><tspan x="300" font-weight="bold">第一行</tspan><tspan x="300" dy="1.2em" font-weight="bold">第二行</tspan></text>` +
+		`<text x="100" y="200"><tspan x="100" y="200">上</tspan><tspan x="100" y="224">中</tspan><tspan x="100" y="248">下</tspan></text>` +
+		`<text x="300" y="200"><tspan font-style="italic">f</tspan>(x) 很长</text>` +
+		`<text id="t" x="40" y="280"><tspan id="keep" x="40">甲</tspan><tspan x="40" dy="1em">乙</tspan></text></svg>`
+	svg, err := sanitizeSVG([]byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, errs := relineSVG(svg, map[int][]string{
+		0: {"一行很长", "的标签"},
+		1: {"一行"},
+		2: {"一", "二"},
+		3: {"g", "(x) 短"},
+		4: {"甲", "乙", "丙"},
+		5: {"x"},
+	})
+	got := string(out)
+	for _, w := range []string{
+		`<text x="100" y="60" font-size="20"><tspan x="100" dy="-0.63em">一行很长</tspan><tspan x="100" dy="1.25em">的标签</tspan></text>`,
+		`<text x="300" y="60"><tspan font-weight="bold" x="300" dy="0.6em">一行</tspan></text>`,
+		`<tspan x="100" y="212">一</tspan><tspan x="100" y="236">二</tspan>`,
+		`<tspan font-style="italic">g</tspan>(x) 短</text>`,
+		`<tspan id="keep" x="40">甲</tspan><tspan x="40" dy="1em">乙</tspan>`,
+	} {
+		if !strings.Contains(got, w) {
+			t.Errorf("the drawing lacks %q:\n%s", w, got)
+		}
+	}
+	if len(errs) != 2 {
+		t.Errorf("errors = %v, want two: the label with ids, and the label it does not have", errs)
 	}
 }
 

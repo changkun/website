@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -30,12 +31,13 @@ type routedGateway struct {
 	reqs map[string][]map[string]any
 }
 
-// Tasks of the figures step, by a phrase of their system prompts.
+// Tasks of the figures step, by how their system prompts start.
 var figureTasks = map[string]string{
-	"plan":   "You plan the figures",
-	"draw":   "You draw one figure",
-	"review": "You check a figure",
-	"labels": "You translate the texts of the figures",
+	"plan":      "You plan the figures",
+	"draw":      "You draw one figure",
+	"review":    "You check a figure",
+	"labels":    "You translate the texts of the figures",
+	"proofread": "You proofread the labels of a figure",
 }
 
 // newRoutedGateway answers each call with what reply returns for its task
@@ -50,8 +52,8 @@ func newRoutedGateway(t *testing.T, reply func(task string, req map[string]any) 
 			t.Errorf("decode request: %v", err)
 		}
 		task := "other"
-		for k, phrase := range figureTasks {
-			if strings.Contains(systemText(req), phrase) {
+		for k, start := range figureTasks {
+			if strings.HasPrefix(systemText(req), start) {
 				task = k
 			}
 		}
@@ -145,22 +147,31 @@ func planReply(t *testing.T, specs ...figureSpec) string {
 	return "Here is the plan:\n```json\n" + string(b) + "\n```"
 }
 
-// labelsReply translates each text of a labels request by a table, or
-// marks it as translated.
+// labelsRequestOf decodes the user message of a labels request.
+func labelsRequestOf(t *testing.T, req map[string]any) labelsRequest {
+	t.Helper()
+	var r labelsRequest
+	if err := json.Unmarshal([]byte(userText(req)), &r); err != nil {
+		t.Fatalf("the labels request is not a JSON object of texts: %v", err)
+	}
+	return r
+}
+
+// labelsReply translates each text of a labels request by a table, run
+// by run, or marks each run as translated.
 func labelsReply(t *testing.T, req map[string]any, table map[string]string) string {
 	t.Helper()
-	var texts []string
-	if err := json.Unmarshal([]byte(userText(req)), &texts); err != nil {
-		t.Fatalf("the labels request is not a JSON array: %v", err)
-	}
-	for i, s := range texts {
-		if zh, ok := table[s]; ok {
-			texts[i] = zh
-		} else {
-			texts[i] = "译" + s
+	out := map[string][]string{}
+	for k, text := range labelsRequestOf(t, req).Texts {
+		for _, s := range text.Runs {
+			if zh, ok := table[s]; ok {
+				out[k] = append(out[k], zh)
+			} else {
+				out[k] = append(out[k], "译"+s)
+			}
 		}
 	}
-	b, _ := json.Marshal(texts)
+	b, _ := json.Marshal(out)
 	return string(b)
 }
 
@@ -569,5 +580,193 @@ func TestTryFigures(t *testing.T) {
 	without := strings.NewReplacer("\n\n![Nodes.](fig-1.en.svg \"Nodes.\")", "", "\n\n![译Nodes.](fig-1.zh.svg \"译Nodes.\")", "").Replace(tr.Markdown)
 	if without != md {
 		t.Errorf("TryFigures() changed more than the figures:\n%s", tr.Markdown)
+	}
+}
+
+// TestFiguresLabelsPerElement checks what the labels request carries:
+// each figure's brief, and each label drawn as the runs of its own text
+// element, so that the same words in two labels are two texts.
+func TestFiguresLabelsPerElement(t *testing.T) {
+	const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300">` +
+		`<text x="140" y="80"><tspan x="140">Update GP on</tspan><tspan x="140" dy="1.25em">latent utility f(x)</tspan></text>` +
+		`<text x="40" y="280">latent utility f(x)</text><text x="500" y="280">0.5</text></svg>`
+	g := newRoutedGateway(t, func(task string, req map[string]any) (string, string) {
+		switch task {
+		case "plan":
+			return planReply(t, figureSpec{Kind: "diagram", After: "Context", Caption: "Updating the GP.", Alt: "A loop.", Brief: "A loop of preference learning."}), ""
+		case "draw":
+			return drawing, ""
+		case "labels":
+			r := labelsRequestOf(t, req)
+			if len(r.Figures) != 1 || r.Figures[0].Brief != "A loop of preference learning." {
+				t.Errorf("the labels request lacks the brief: %+v", r.Figures)
+			}
+			var got []string
+			for _, k := range []string{"1", "2", "3", "4", "5"} {
+				x := r.Texts[k]
+				got = append(got, x.Kind+":"+strings.Join(x.Runs, "/"))
+			}
+			want := "caption:Updating the GP. alt:A loop. label:Update GP on/latent utility f(x) label:latent utility f(x) :"
+			if strings.Join(got, " ") != want {
+				t.Errorf("the texts are %q, want %q", strings.Join(got, " "), want)
+			}
+			return `{"1":["更新 GP。"],"2":["一个循环。"],"3":["用潜在效用 f(x)","更新 GP"],"4":["潜在效用 f(x)"]}`, ""
+		}
+		return "", ""
+	})
+	svc := newFigureService(t, g.srv.URL)
+	figs := svc.figures(context.Background(), "en", "T", "I", deepDiveEn, nil)
+	if len(figs) != 1 {
+		t.Fatalf("made %d figures, want 1", len(figs))
+	}
+	zh := string(figs[0].files["fig-1.zh.svg"])
+	for _, w := range []string{
+		`<tspan x="140">用潜在效用 f(x)</tspan><tspan x="140" dy="1.25em">更新 GP</tspan>`,
+		`<text x="40" y="280">潜在效用 f(x)</text>`,
+		`<text x="500" y="280">0.5</text>`,
+	} {
+		if !strings.Contains(zh, w) {
+			t.Errorf("fig-1.zh.svg lacks %q:\n%s", w, zh)
+		}
+	}
+}
+
+// TestFiguresLabelsRetry checks that texts that come back missing or
+// unusable are asked for once more, alone, and that only a figure whose
+// texts stay incomplete is dropped.
+func TestFiguresLabelsRetry(t *testing.T) {
+	specs := []figureSpec{
+		{Kind: "diagram", After: "Context", Caption: "One.", Alt: "One.", Brief: "First."},
+		{Kind: "diagram", After: "Key Insights", Caption: "Two.", Alt: "Two.", Brief: "Second."},
+		{Kind: "diagram", After: "Open Questions", Caption: "Three.", Alt: "Three.", Brief: "Third."},
+	}
+	var asked [][]string
+	var mu sync.Mutex
+	g := newRoutedGateway(t, func(task string, req map[string]any) (string, string) {
+		switch task {
+		case "plan":
+			return planReply(t, specs...), ""
+		case "draw":
+			return draftSVG, ""
+		case "labels":
+			r := labelsRequestOf(t, req)
+			var keys []string
+			for k := range r.Texts {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			mu.Lock()
+			asked = append(asked, keys)
+			first := len(asked) == 1
+			mu.Unlock()
+			out := map[string][]string{}
+			for k, x := range r.Texts {
+				var runs []string
+				for _, s := range x.Runs {
+					runs = append(runs, "译"+s)
+				}
+				switch {
+				case first && x.Figure == 1 && x.Kind == itemAlt:
+					continue // missing
+				case first && x.Figure == 2 && x.Kind == itemLabel:
+					runs = runs[:0] // no runs for labels of one
+				case x.Figure == 3 && x.Kind == itemCaption:
+					runs = x.Runs // untranslated, twice
+				}
+				out[k] = runs
+			}
+			b, _ := json.Marshal(out)
+			return string(b), ""
+		}
+		return "", ""
+	})
+	svc := newFigureService(t, g.srv.URL)
+	figs := svc.figures(context.Background(), "en", "T", "I", deepDiveEn, nil)
+	if len(figs) != 2 || figs[0].n != 1 || figs[1].n != 2 {
+		t.Fatalf("made %d figures, want figures 1 and 2", len(figs))
+	}
+	if figs[0].alt.zh != "译One." || !strings.Contains(string(figs[1].files["fig-2.zh.svg"]), ">译Honest node</text>") {
+		t.Errorf("the retried texts did not land: %+v\n%s", figs[0].alt, figs[1].files["fig-2.zh.svg"])
+	}
+	if len(asked) != 2 || len(asked[0]) != 12 {
+		t.Fatalf("asked %d times for %v, want twice, first for all 12 texts", len(asked), asked)
+	}
+	// The second time: figure 1's alt (2), figure 2's two labels (7, 8),
+	// figure 3's caption (9).
+	if got := strings.Join(asked[1], " "); got != "2 7 8 9" {
+		t.Errorf("asked again for %s, want 2 7 8 9", got)
+	}
+}
+
+// TestFiguresProofread checks that the translated drawing is shown to the
+// model as a render with its labels marked, and that the labels it
+// changes land, in more lines where it asks for them, while a change it
+// cannot make is skipped.
+func TestFiguresProofread(t *testing.T) {
+	const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300">` +
+		`<rect x="20" y="40" width="160" height="60" fill="#dbeafe"/>` +
+		`<text x="100" y="76" text-anchor="middle">Head of the curve</text>` +
+		`<text x="300" y="76"><tspan font-style="italic">f</tspan>(x)</text>` +
+		`<text x="40" y="280">LLM Applications course</text></svg>`
+	tests := []struct {
+		name, reply string
+		want, not   []string
+	}{
+		{name: "changes", reply: "Fixed:\n```json\n{\"1\": [\"分布的\", \"头部\"], \"2\": [\"g\"], \"3\": [\"LLM 应用课程\"], \"9\": [\"x\"]}\n```",
+			want: []string{`<tspan x="100" dy="-0.63em">分布的</tspan><tspan x="100" dy="1.25em">头部</tspan>`, `>LLM 应用课程</text>`, `<tspan font-style="italic">译f</tspan>`},
+			not:  []string{"data-label", ">g<"}},
+		{name: "right", reply: "OK", want: []string{`>译Head of the curve</text>`, `>译LLM Applications course</text>`}},
+		{name: "not JSON", reply: "The {labels} look fine.", want: []string{`>译Head of the curve</text>`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := newRoutedGateway(t, func(task string, req map[string]any) (string, string) {
+				switch task {
+				case "plan":
+					return planReply(t, figureSpec{Kind: "diagram", After: "Context", Caption: "A long tail.", Alt: "A curve.", Brief: "The head and the long tail of a distribution."}), ""
+				case "draw":
+					return drawing, ""
+				case "review":
+					return "OK", ""
+				case "labels":
+					return labelsReply(t, req, nil), ""
+				case "proofread":
+					u := userText(req)
+					for _, w := range []string{`data-label="1"`, `"lines": [`, `"pieces": [`, "The head and the long tail"} {
+						if !strings.Contains(u, w) {
+							t.Errorf("the proofreading request lacks %q:\n%s", w, u)
+						}
+					}
+					if strings.Contains(systemText(req), "English") || !strings.Contains(systemText(req), "Chinese") {
+						t.Errorf("the proofreading prompt names the wrong language")
+					}
+					return tt.reply, ""
+				}
+				return "", ""
+			})
+			svc := newFigureService(t, g.srv.URL)
+			svc.render = fakeRender
+			figs := svc.figures(context.Background(), "en", "T", "I", deepDiveEn, nil)
+			if len(figs) != 1 {
+				t.Fatalf("made %d figures, want 1", len(figs))
+			}
+			zh := string(figs[0].files["fig-1.zh.svg"])
+			for _, w := range tt.want {
+				if !strings.Contains(zh, w) {
+					t.Errorf("fig-1.zh.svg lacks %q:\n%s", w, zh)
+				}
+			}
+			for _, w := range tt.not {
+				if strings.Contains(zh, w) {
+					t.Errorf("fig-1.zh.svg has %q:\n%s", w, zh)
+				}
+			}
+			if len(g.calls("proofread")) != 1 {
+				t.Errorf("%d proofreadings, want 1", len(g.calls("proofread")))
+			}
+			if string(figs[0].files["fig-1.en.svg"]) != string(figs[0].svg) {
+				t.Error("the proofreading changed the English drawing")
+			}
+		})
 	}
 }

@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"latere.ai/x/pkg/sanitize"
 )
@@ -20,16 +22,18 @@ import (
 // The figures step runs after the deep dive is written. One call plans up
 // to three figures for it; each diagram is drawn as SVG, checked against a
 // whitelist, and shown to the model as a render to correct; each photo is
-// made by OpenAI's Image API; and one call translates the figures' texts.
-// A figure never stops an idea from publishing: a failure drops the figure,
-// or all of them, and the idea publishes without.
+// made by OpenAI's Image API; one call translates the figures' texts, and
+// another those that came back missing; and each translated drawing is
+// shown to the model as a render to proofread its labels. A figure never
+// stops an idea from publishing: a failure drops the figure, or all of
+// them, and the idea publishes without.
 
 // Limits of the figures step. figuresTimeout covers its calls one after
-// another: the plan, a drawing, its two renders and its review, and the
-// translation of the texts.
+// another: the plan (3 minutes), a drawing (4) and its review (4), the
+// two calls that translate the texts (2 each) and the proofreading (3).
 const (
 	maxFigures     = 3
-	figuresTimeout = 15 * time.Minute
+	figuresTimeout = 18 * time.Minute
 	reviewWidth    = 1120 // pixels, twice the width a figure shows at on a computer
 	maxCaption     = 200  // runes
 	maxAlt         = 400  // runes
@@ -155,10 +159,7 @@ func (s *Service) figures(ctx context.Context, lang, title, enriched, deepDive s
 	if len(made) == 0 {
 		return nil
 	}
-	if err := s.translateFigures(ctx, made, lang); err != nil {
-		s.log.Printf("figures: none, translating their texts failed: %v", err)
-		return nil
-	}
+	made = s.translateFigures(ctx, made, lang)
 	s.log.Printf("figures: %d made", len(made))
 	return made
 }
@@ -350,64 +351,287 @@ func svgOf(reply string) []byte {
 	return []byte(reply[i : j+len("</svg>")])
 }
 
-// translateFigures translates the captions, descriptions and labels of
-// figs, written in lang, in one call, and gives each figure its texts in
-// both languages and its files: a diagram's drawing in lang, and a copy
-// with its labels translated.
-func (s *Service) translateFigures(ctx context.Context, figs []*figure, lang string) error {
-	var texts []string
-	seen := map[string]bool{}
-	add := func(t string) {
-		if t != "" && !seen[t] {
-			seen[t] = true
-			texts = append(texts, t)
-		}
-	}
-	for _, f := range figs {
-		add(f.spec.Caption)
-		add(f.spec.Alt)
-		if f.svg != nil {
-			labels, err := svgLabels(f.svg)
-			if err != nil {
-				return err
-			}
-			for _, l := range labels {
-				add(l)
-			}
-		}
-	}
-	target := otherLang(lang)
-	s.log.Printf("figures: translating their texts to %s...", target)
-	out, err := s.llm.translateLabels(ctx, texts, target)
-	if err != nil {
-		return err
-	}
-	tr := make(map[string]string, len(texts))
-	for i, t := range texts {
-		o := labelKey(out[i])
-		if o == "" {
-			return fmt.Errorf("%q came back empty", t)
-		}
-		tr[t] = o
-	}
-	if !slices.ContainsFunc(figs, func(f *figure) bool { return tr[f.spec.Caption] != f.spec.Caption }) {
-		return fmt.Errorf("the captions came back untranslated")
-	}
+// A labelItem is one text of a figure to translate: its caption, its
+// description, or a label drawn in it.
+type labelItem struct {
+	fig   *figure
+	kind  string   // itemCaption, itemAlt or itemLabel
+	index int      // a label's index in its drawing
+	runs  []string // the text, in runs: a label may have several
+}
 
+// Kinds of labelItem, as figure_labels.tmpl names them.
+const (
+	itemCaption = "caption"
+	itemAlt     = "alt"
+	itemLabel   = "label"
+)
+
+// labelsRequest is the user message of figure_labels.tmpl: each figure's
+// caption and brief, for the sense of its texts, and the texts by key.
+type labelsRequest struct {
+	Figures []labelsFigure        `json:"figures"`
+	Texts   map[string]labelsText `json:"texts"`
+}
+
+type labelsFigure struct {
+	Figure  int    `json:"figure"`
+	Caption string `json:"caption"`
+	Brief   string `json:"brief"`
+}
+
+type labelsText struct {
+	Figure int      `json:"figure"`
+	Kind   string   `json:"kind"`
+	Runs   []string `json:"runs"`
+}
+
+// labelItems returns the texts of figs to translate. A figure whose
+// labels cannot be read is logged and left out.
+func (s *Service) labelItems(figs []*figure) []labelItem {
+	var items []labelItem
 	for _, f := range figs {
-		f.caption = inLang(lang, f.spec.Caption, figureText(tr[f.spec.Caption], maxCaption))
-		f.alt = inLang(lang, f.spec.Alt, figureText(tr[f.spec.Alt], maxAlt))
-		if f.spec.Kind == kindPhoto {
-			f.caption = bilingual{en: f.caption.en + photoNote.en, zh: f.caption.zh + photoNote.zh}
+		var labels []label
+		if f.svg != nil {
+			var err error
+			if labels, err = svgLabels(f.svg); err != nil {
+				s.log.Printf("figures: figure %d dropped, its labels cannot be read: %v", f.n, err)
+				continue
+			}
+		}
+		items = append(items,
+			labelItem{fig: f, kind: itemCaption, runs: []string{f.spec.Caption}},
+			labelItem{fig: f, kind: itemAlt, runs: []string{f.spec.Alt}})
+		for _, l := range labels {
+			items = append(items, labelItem{fig: f, kind: itemLabel, index: l.index, runs: l.runs})
+		}
+	}
+	return items
+}
+
+// checkItem returns the translation of it in got, cleaned, or false if
+// got does not hold a usable one: one run for each of it, not all of
+// them empty, and a caption that changed.
+func checkItem(it labelItem, got []string) ([]string, bool) {
+	if len(got) != len(it.runs) {
+		return nil, false
+	}
+	out := make([]string, len(got))
+	some := false
+	for i, r := range got {
+		out[i] = labelKey(r)
+		some = some || out[i] != ""
+	}
+	if !some || it.kind != itemLabel && out[0] == "" {
+		return nil, false
+	}
+	if it.kind == itemCaption && out[0] == labelKey(it.runs[0]) {
+		return nil, false // untranslated
+	}
+	return out, true
+}
+
+// translateFigures translates the captions, descriptions and labels of
+// figs, written in lang, and gives each figure its texts in both
+// languages and its files: a diagram's drawing in lang, and a copy with
+// its labels translated, proofread once. It asks for every text in one
+// call, and once more for those that came back missing or unusable. A
+// figure whose texts stay incomplete is dropped; it returns the rest.
+func (s *Service) translateFigures(ctx context.Context, figs []*figure, lang string) []*figure {
+	items := s.labelItems(figs)
+	target := otherLang(lang)
+	done := make(map[int][]string, len(items))
+	pending := make([]int, len(items))
+	for i := range pending {
+		pending[i] = i
+	}
+	for try := 0; try < 2 && len(pending) > 0; try++ {
+		req := labelsRequest{Texts: map[string]labelsText{}}
+		seen := map[*figure]bool{}
+		for _, i := range pending {
+			it := items[i]
+			if !seen[it.fig] {
+				seen[it.fig] = true
+				req.Figures = append(req.Figures, labelsFigure{Figure: it.fig.n, Caption: it.fig.spec.Caption, Brief: it.fig.spec.Brief})
+			}
+			req.Texts[strconv.Itoa(i+1)] = labelsText{Figure: it.fig.n, Kind: it.kind, Runs: it.runs}
+		}
+		s.log.Printf("figures: translating %d of their texts to %s...", len(pending), languageName(target))
+		got, err := s.llm.translateLabels(ctx, req, target)
+		if err != nil {
+			s.log.Printf("figures: translating their texts failed: %v", err)
 			continue
 		}
-		other, err := translateSVG(f.svg, tr)
+		var still []int
+		for _, i := range pending {
+			if runs, ok := checkItem(items[i], got[strconv.Itoa(i+1)]); ok {
+				done[i] = runs
+			} else {
+				still = append(still, i)
+			}
+		}
+		pending = still
+	}
+
+	missing := map[*figure][]string{}
+	for _, i := range pending {
+		it := items[i]
+		what := it.kind
+		if it.kind == itemLabel {
+			what = fmt.Sprintf("label %q", strings.Join(it.runs, " / "))
+		}
+		missing[it.fig] = append(missing[it.fig], what)
+	}
+	var made []*figure
+	for _, f := range figs {
+		if !slices.ContainsFunc(items, func(it labelItem) bool { return it.fig == f }) {
+			continue // its labels could not be read
+		}
+		if m := missing[f]; len(m) > 0 {
+			s.log.Printf("figures: figure %d dropped, its texts came back incomplete: %s", f.n, strings.Join(m, ", "))
+			continue
+		}
+		labels := map[int][]string{}
+		for i, it := range items {
+			if it.fig != f {
+				continue
+			}
+			switch it.kind {
+			case itemCaption:
+				f.caption = inLang(lang, f.spec.Caption, figureText(done[i][0], maxCaption))
+			case itemAlt:
+				f.alt = inLang(lang, f.spec.Alt, figureText(done[i][0], maxAlt))
+			case itemLabel:
+				labels[it.index] = done[i]
+			}
+		}
+		if f.spec.Kind == kindPhoto {
+			f.caption = bilingual{en: f.caption.en + photoNote.en, zh: f.caption.zh + photoNote.zh}
+			made = append(made, f)
+			continue
+		}
+		other, err := translateSVG(f.svg, labels)
 		if err != nil {
-			return fmt.Errorf("diagram %d in %s: %w", f.n, languageName(target), err)
+			s.log.Printf("figures: figure %d dropped, its drawing in %s failed: %v", f.n, languageName(target), err)
+			continue
 		}
 		f.files = map[string][]byte{f.name(lang): f.svg, f.name(target): other}
+		made = append(made, f)
 	}
-	return nil
+
+	// The translated drawings are proofread side by side.
+	var wg sync.WaitGroup
+	for _, f := range made {
+		if f.spec.Kind == kindPhoto {
+			continue
+		}
+		wg.Go(func() {
+			name := f.name(target)
+			f.files[name] = s.proofread(ctx, f, target, f.files[name])
+		})
+	}
+	wg.Wait()
+	return made
+}
+
+// proofread shows the model svg, the drawing of f with its labels
+// translated into lang, as a render, and returns it with the labels the
+// model changes, or as it was if the model finds it right, there is no
+// renderer, or any step fails. The model may change only the text of
+// labels and their lines, so a drawing keeps its shapes, positions and
+// ids. A change it cannot make is logged and skipped; a drawing that
+// then fails to render keeps the translation as it was.
+func (s *Service) proofread(ctx context.Context, f *figure, lang string, svg []byte) []byte {
+	if s.render == nil {
+		return svg
+	}
+	png, err := s.render(ctx, svg, reviewWidth)
+	if err != nil {
+		s.log.Printf("figures: figure %d in %s not proofread, rendering failed: %v", f.n, languageName(lang), err)
+		return svg
+	}
+	marked, labels, err := markLabels(svg)
+	if err != nil {
+		s.log.Printf("figures: figure %d in %s not proofread: %v", f.n, languageName(lang), err)
+		return svg
+	}
+	spec, err := json.MarshalIndent(f.spec, "", "  ")
+	if err != nil {
+		return svg
+	}
+	s.log.Printf("figures: proofreading figure %d in %s...", f.n, languageName(lang))
+	reply, err := s.llm.proofreadFigure(ctx, lang, string(spec), marked, labels, png)
+	if err != nil {
+		s.log.Printf("figures: figure %d in %s not proofread: %v", f.n, languageName(lang), err)
+		return svg
+	}
+	if !strings.Contains(reply, "{") {
+		return svg // the model found it right
+	}
+	var changes map[string]runs
+	if err := decodeJSON(reply, &changes); err != nil {
+		s.log.Printf("figures: figure %d in %s keeps its labels, the proofreading did not parse: %v", f.n, languageName(lang), err)
+		return svg
+	}
+	lines := map[int][]string{}
+	for k, v := range changes {
+		i, err := strconv.Atoi(k)
+		if err != nil || i < 1 {
+			s.log.Printf("figures: figure %d in %s: the proofreading names no label %q", f.n, languageName(lang), k)
+			continue
+		}
+		lines[i-1] = v
+	}
+	fixed, errs := relineSVG(svg, lines)
+	for _, err := range errs {
+		s.log.Printf("figures: figure %d in %s: %v", f.n, languageName(lang), err)
+	}
+	if fixed != nil {
+		_, err = s.render(ctx, fixed, reviewWidth)
+	}
+	if fixed == nil || err != nil {
+		s.log.Printf("figures: figure %d in %s keeps its labels, the proofread drawing failed: %v", f.n, languageName(lang), err)
+		return svg
+	}
+	s.log.Printf("figures: figure %d in %s proofread, %d labels changed", f.n, languageName(lang), len(lines)-len(errs))
+	return fixed
+}
+
+// markLabels returns svg with each of its labels marked data-label="k",
+// for the model to find it, and the labels as JSON by k: each label's
+// lines, which may change in number, or, for a label not set in lines,
+// its pieces, which may not. The marked drawing is shown to the model
+// only, never published.
+func markLabels(svg []byte) (marked, labels string, err error) {
+	root, err := parseSVG(svg)
+	if err != nil {
+		return "", "", err
+	}
+	type entry struct {
+		Lines  []string `json:"lines,omitempty"`
+		Pieces []string `json:"pieces,omitempty"`
+	}
+	out := map[string]entry{}
+	for i, t := range textElements(root) {
+		var rs []string
+		letters := false
+		for _, r := range runsOf(t) {
+			rs = append(rs, labelKey(r.text))
+			letters = letters || strings.IndexFunc(r.text, unicode.IsLetter) >= 0
+		}
+		if !letters {
+			continue
+		}
+		k := strconv.Itoa(i + 1)
+		t.setAttr("data-label", k)
+		if _, ok := layoutOf(t); ok {
+			out[k] = entry{Lines: rs}
+		} else {
+			out[k] = entry{Pieces: rs}
+		}
+	}
+	b, err := json.MarshalIndent(out, "", "  ")
+	return string(root.bytes()), string(b), err
 }
 
 // placeFigures puts the image of each figure, in lang, after the block of
