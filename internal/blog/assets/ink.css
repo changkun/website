@@ -652,7 +652,10 @@ svg { width: 16px; height: 16px; flex: none; }
 
 .prose figcaption { margin-top: -0.8em; font-size: 13.5px; text-align: center; color: var(--text-muted); }
 
-/* A figure's image links to its file, to open it large. */
+/* An image opens large on a click (zoom.js); a figure's image also links
+ * to its file. */
+.prose img { cursor: zoom-in; }
+.prose a:not(.figure-zoom) img { cursor: pointer; }
 .prose a.figure-zoom { display: block; text-decoration: none; }
 
 /* The drawings of a deep dive have dark ink on no background. On the dark
@@ -660,6 +663,61 @@ svg { width: 16px; height: 16px; flex: none; }
  * and the accents keep their colours. */
 [data-theme="dark"] .idea-augmented img[src*="/fig-"][src$=".svg"] {
     filter: invert(1) hue-rotate(180deg);
+}
+
+/* zoom.js's view of one image, over the whole page in its background
+ * colour, with the caption below and a close button at the corner. */
+.zoom {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    overflow: hidden;
+    background: var(--bg);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.zoom[hidden] { display: none; }
+
+.zoom-image {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    cursor: zoom-in;
+}
+
+.zoom.zoomed .zoom-image { cursor: grab; }
+
+.zoom-caption {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.zoom.zoomed .zoom-caption { display: none; }
+
+.zoom-close {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--bg-raised);
+    color: var(--text);
+    font: 400 24px/1 var(--sans);
+    cursor: pointer;
 }
 
 .prose hr { margin: 2.5em 0; border: 0; border-top: 1px solid var(--border); }

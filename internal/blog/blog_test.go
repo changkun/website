@@ -51,7 +51,7 @@ func TestPages(t *testing.T) {
 			`<img src="/blog/images/x.png" alt="a figure" loading="lazy" decoding="async">`,
 			`href="/blog/archives/2020/01/1/"`,
 			`<div class="highlight">`, `class="language-go" data-lang="go"`,
-			`href="/blog/tags/c&#43;&#43;/"`, `rel="next"`, "MathJax.js",
+			`href="/blog/tags/c&#43;&#43;/"`, `rel="next"`, "MathJax.js", `/blog/assets/zoom.js?v=`,
 		}, []string{"HUGOMORE42"}},
 		{"/blog/posts/a-bundle/", 200, []string{`<img src="/blog/posts/a-bundle/one.png"`, `/blog/assets/ifig.js?v=`, `src="/blog/posts/a-bundle/figures.js"`, `rel="prev"`}, []string{"toc-rail", "MathJax"}},
 		{"/blog/posts/a-bundle/one.png", 200, []string{"PNG"}, nil},
