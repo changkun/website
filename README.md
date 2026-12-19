@@ -115,9 +115,11 @@ has. An idea goes through the [ideas pipeline](#ideas), and into a folder
 when it has files. A video or a sound in image syntax, `![](clip.mp4)`, plays in
 the page, and a file beside a page is linked by its full address, so it
 also shows in lists and feeds. An image alone in its paragraph with a title,
-`![alt](fig.png "caption")`, is a figure with the title as its caption. A
-click or tap on any image in a post opens it over the page, to pinch, pan
-and zoom. Without `GIT_TOKEN` and `LLM_API_KEY` the
+`![alt](fig.png "caption")`, is a figure with the title as its caption; a
+drawing `fig-N.<lang>.svg` with `fig-N.motion.json` beside it is a
+[figure that moves](#figures-that-move), played on the page by
+`motion.js`. A click or tap on any image in a post opens it over the page,
+to pinch, pan and zoom. Without `GIT_TOKEN` and `LLM_API_KEY` the
 editor previews but does not publish.
 
 The owner also sees an Edit link on each post and idea, served to no one
@@ -187,12 +189,16 @@ translation, the figures' texts included.
 ### Figures
 
 After the deep dive is written, `LLM_MODEL` plans zero to three figures for
-it, most often none. A figure is one of two kinds:
+it, most often none. A figure is one of three kinds:
 
 - A diagram, drawn by the model as SVG: a concept, a flow, a construction,
   the plot of a function, or a chart. A chart shows only numbers written in
   the idea, its linked pages or the deep dive, and names its source; the
   pipeline drops a chart with a number or a source it cannot find there.
+- A figure that moves, for a process step by step, a dynamic or random
+  process, an algorithm, a construction, or a quantity the reader varies:
+  a diagram, its first frame, and keyframes in `fig-1.motion.json`
+  ([below](#figures-that-move)).
 - A photo, made by OpenAI's Image API (`gpt-image-2.6-flare`, 1536×1024,
   medium quality, WebP), with no text in it and a caption that says it is
   generated. Without `OPENAI_API_KEY` the plan offers diagrams only.
@@ -224,6 +230,44 @@ breaks of labels that overflow, stay untranslated or miss the sense, and
 nothing else. Any failure drops the figure, or all of them, logs why, and
 publishes the idea without.
 
+#### Figures that move
+
+A figure that moves is drawn, checked and reviewed as a diagram, with an id
+on each element that changes. `LLM_MODEL` then writes its keyframes as JSON,
+never code, one file for both languages:
+
+```json
+{"control": "play", "duration": 0.8, "hold": 1.5, "frames": [
+  {"label": {"en": "Start", "zh": "开始"}, "set": {}},
+  {"label": {"en": "It moves", "zh": "它移动"}, "set": {"walker": {"transform": "translate(120 0)"}}}
+]}
+```
+
+`control` is `play`, a loop with play, pause and step buttons, or `slider`,
+with `"slider": {"label", "min", "max", "step", "unit"}` and each frame's
+place on it in `at`. A frame sets attributes of elements by id; what it
+leaves out keeps the last value an earlier frame gave it, or the drawing's.
+The attributes allowed are transform, x, y, cx, cy, x1 to y2, r, rx, ry,
+width, height, points, d (keeping its commands), the opacities, fill,
+stroke, stroke-width, stroke-dasharray, stroke-dashoffset and visibility.
+The pipeline refuses keyframes with an id the drawing lacks or has twice,
+another attribute, a value the drawing's own check refuses or that does not
+fit its attribute, a number that is not finite or above 10⁶, more than 24
+frames or 40 elements, or more than 64 KB. It applies each frame to the
+drawing, renders up to six of them, and shows them to the model with the
+keyframes and any problems found, for one correction. Without a renderer,
+or when the keyframes still fail, the figure publishes still. The step and
+slider labels are translated with the other texts.
+
+On an idea's page, `motion.js` fetches the drawing and the keyframes,
+cleans the drawing again by the same whitelist, gives its ids a prefix of
+their own, and plays it in place of the image with the controls of
+`ifig.js`. Numbers move between frames when both values have the same
+form, hex colours blend, and anything else switches halfway. It plays only
+on screen, starts paused for readers who ask for reduced motion, and on any
+failure leaves the image, which is also what feeds, lists and readers
+without script get.
+
 To try the step on an idea already published, without committing anything:
 
 ```
@@ -232,7 +276,8 @@ website figures -idea content/ideas/<file>.md -out /tmp/figures
 
 It needs `LLM_API_KEY`, and `OPENAI_API_KEY` for photos, and writes the
 markdown it would commit as `index.md`, the figure files, and each drawing as
-first drawn, before its check, under `drafts/`. `-lang zh` names the deep
+first drawn, and the keyframes as first written, before their check, under
+`drafts/`. `-lang zh` names the deep
 dive's source language when it was written in Chinese. The pipeline places
 figures before the deep dive is translated; here the translation exists, so
 a figure goes in after as many paragraphs as in the source, or at the end if
