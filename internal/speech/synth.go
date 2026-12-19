@@ -57,27 +57,38 @@ func (u Usage) Add(o Usage) Usage {
 // every request would fail alike: a key refused, no quota, a rate limit.
 var errStop = errors.New("the speech service refuses to speak")
 
-// maxDrift is how far what the voice says it said may be from the chunk
-// (see drift) for its clip to be kept. In the calibration against the
-// service on 2026-12-19, passages of 350 to 1,250 characters in English
-// and Chinese came back with no difference at all; leaving out one
-// sentence of a chunk of 800 characters is a drift of about 0.1, a few
-// words about 0.02.
-const maxDrift = 0.05
+// What the voice says it said is compared with the chunk letter by
+// letter (see compare), and its clip is kept only if it left out at most
+// maxMissed and added at most maxAdded, both as fractions of the chunk's
+// letters. In the calibration against the service on 2026-12-19,
+// passages of 350 to 1,250 characters in English and Chinese came back
+// with nothing left out; leaving out one sentence of a chunk of 800
+// characters misses about 0.1 of it, a few words about 0.02. Added
+// letters are allowed more, since a symbol is read out in words: "n ≥ 3f"
+// as "n is at least 3f", "t/n − p" as "t over n minus p", "25%" as "25
+// percent". A voice that runs on past its text adds a whole chunk or
+// more.
+const (
+	maxMissed = 0.05
+	maxAdded  = 0.25
+)
 
-// drift is how far what was said is from what was to be said: the edits
-// it takes to make one of the other, over the length of the text, in
-// letters and digits, with case, spaces and punctuation left out. A
-// Chinese character is one letter, as is each letter of a word.
-func drift(text, said string) float64 {
+// compare returns how much of text the voice left out of said, and how
+// much it said beyond text, each in letters and digits over the letters
+// and digits of text, with case, spaces and punctuation left out. A
+// Chinese character is one letter, as is each letter of a word. What
+// both have in common is their longest common subsequence: a letter of
+// text said differently is one missed and one added.
+func compare(text, said string) (missed, added float64) {
 	a, b := letterRunes(text), letterRunes(said)
 	if len(a) == 0 {
 		if len(b) == 0 {
-			return 0
+			return 0, 0
 		}
-		return 1
+		return 0, 1
 	}
-	return float64(edits(a, b)) / float64(len(a))
+	common := lcs(a, b)
+	return float64(len(a)-common) / float64(len(a)), float64(len(b)-common) / float64(len(a))
 }
 
 func letterRunes(s string) []rune {
@@ -90,21 +101,19 @@ func letterRunes(s string) []rune {
 	return out
 }
 
-// edits is the Levenshtein distance between a and b.
-func edits(a, b []rune) int {
+// lcs is the length of the longest common subsequence of a and b.
+func lcs(a, b []rune) int {
 	row := make([]int, len(b)+1)
-	for j := range row {
-		row[j] = j
-	}
 	for i := 1; i <= len(a); i++ {
-		prev := row[0]
-		row[0] = i
+		prev := 0
 		for j := 1; j <= len(b); j++ {
-			cost := 1
+			up := row[j]
 			if a[i-1] == b[j-1] {
-				cost = 0
+				row[j] = prev + 1
+			} else {
+				row[j] = max(row[j], row[j-1])
 			}
-			prev, row[j] = row[j], min(row[j]+1, row[j-1]+1, prev+cost)
+			prev = up
 		}
 	}
 	return row[len(b)]

@@ -260,23 +260,38 @@ func TestMakeKeepsToTheBudget(t *testing.T) {
 	}
 }
 
-func TestDrift(t *testing.T) {
-	for _, c := range []struct {
-		a, b string
-		most float64
-	}{
-		{"Hello, world.", "hello world", 0},
-		{"你好，世界。", "你好世界", 0},
-		{"It costs $5, she said.", "It costs $5 she said", 0},
+func TestCompare(t *testing.T) {
+	keep := func(text, said string) bool {
+		missed, added := compare(text, said)
+		return missed <= maxMissed && added <= maxAdded
+	}
+	for _, c := range []struct{ text, said string }{
+		{"Hello, world.", "hello world"},
+		{"你好，世界。", "你好世界"},
+		{"It costs $5, she said.", "It costs $5 she said"},
+		// Symbols read out in words, as the voice did on 2026-12-19, in a
+		// chunk of the shortest length, 600 characters.
+		{sentences(9, "word") + " Each round commits with probability at least t_b/n − p_t. When n ≥ 3f, the leader is honest.",
+			sentences(9, "word") + " Each round commits with probability at least t_b over n minus p_t. When n is at least 3f, the leader is honest."},
+		{sentences(9, "word") + " Accuracy rose from 25% to over 55% as documents grew from 10¹ to 10⁴.",
+			sentences(9, "word") + " Accuracy rose from 25 percent to over 55 percent as documents grew from 10 to the 1 to 10 to the 4."},
+		{sentences(4, "word"), "Sure! " + sentences(4, "word")},
 	} {
-		if d := drift(c.a, c.b); d > c.most {
-			t.Errorf("drift(%q, %q) = %v", c.a, c.b, d)
+		if !keep(c.text, c.said) {
+			missed, added := compare(c.text, c.said)
+			t.Errorf("compare(%q, %q) = %v left out, %v added; want it kept", c.text, c.said, missed, added)
 		}
 	}
-	if d := drift(sentences(4, "word"), "Sure! "+sentences(4, "word")); d <= 0 || d > maxDrift {
-		t.Errorf("a word added drifts %v", d)
-	}
-	if d := drift(sentences(4, "word"), sentences(2, "word")); d <= maxDrift {
-		t.Errorf("half left out drifts only %v", d)
+	for _, c := range []struct{ what, text, said string }{
+		{"half left out", sentences(4, "word"), sentences(2, "word")},
+		{"a sentence left out", sentences(8, "word"), sentences(7, "word")},
+		{"ran on past its text", sentences(4, "word"), sentences(4, "word") + sentences(4, "more")},
+		{"something else", sentences(4, "word"), sentences(4, "other")},
+		{"nothing to say", "", "hello"},
+	} {
+		if keep(c.text, c.said) {
+			missed, added := compare(c.text, c.said)
+			t.Errorf("%s: %v left out, %v added; want it refused", c.what, missed, added)
+		}
 	}
 }

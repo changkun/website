@@ -142,7 +142,7 @@ func (m *Maker) speak(ctx context.Context, lang string, chunks []Chunk, b Spende
 			res.Chars += n
 			said, err := s.Say(ctx, c.Text)
 			res.Usage = res.Usage.Add(said.Usage)
-			switch d := drift(c.Text, said.Transcript); {
+			switch missed, added := compare(c.Text, said.Transcript); {
 			case err != nil:
 				if ctx.Err() != nil || errors.Is(err, errStop) {
 					return err
@@ -152,8 +152,8 @@ func (m *Maker) speak(ctx context.Context, lang string, chunks []Chunk, b Spende
 				why = errors.New("it made no audio")
 			case said.Transcript == "":
 				why = errors.New("it did not say what it said")
-			case d > maxDrift:
-				why = fmt.Errorf("it said something else, a drift of %.3f: %q", d, Lead(said.Transcript))
+			case missed > maxMissed || added > maxAdded:
+				why = fmt.Errorf("it said something else, %.3f of the chunk left out and %.3f added: %q", missed, added, Lead(said.Transcript))
 			default:
 				mp3, err := m.store.enc.Encode(ctx, said.PCM)
 				if err != nil {
