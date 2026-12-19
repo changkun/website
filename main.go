@@ -5,12 +5,17 @@
 // Main serves changkun.de: the embedded static site, the folders of WWW_DIR,
 // and, when configured, the library under /library/. It also serves the sites WWW_SITES lists, such as golang.design,
 // each from a folder of its own.
+//
+// With a command as its first argument it runs the command instead:
+//
+//	website figures -idea <idea.md> -out <folder>
 package main
 
 import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -34,11 +39,21 @@ func main() {
 	ctx, stop := notifyShutdown(context.Background())
 	defer stop()
 
-	// One subcommand: speak runs the blog's speech pipeline once and
-	// returns, from the same binary that serves the site.
-	if len(os.Args) > 1 && os.Args[1] == "speak" {
-		if err := speak(ctx, os.Args[2:], os.Stdout, l); err != nil {
-			l.Fatalf("speak: %v", err)
+	// Subcommands run a pipeline once and return, from the same binary
+	// that serves the site: speak makes the blog's audio, figures tries
+	// the ideas pipeline's figures step on one idea.
+	if len(os.Args) > 1 {
+		var err error
+		switch cmd := os.Args[1]; cmd {
+		case "speak":
+			err = speak(ctx, os.Args[2:], os.Stdout, l)
+		case "figures":
+			err = figures(ctx, os.Args[2:], l)
+		default:
+			err = fmt.Errorf("unknown command %q", cmd)
+		}
+		if err != nil {
+			l.Fatalf("%s: %v", os.Args[1], err)
 		}
 		return
 	}
