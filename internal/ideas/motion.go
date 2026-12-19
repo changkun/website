@@ -57,10 +57,15 @@ type motionSlider struct {
 // A motionFrame is one keyframe: where it sits on the slider, its step
 // label, and the attributes it sets, by element id. What a frame does not
 // set keeps the value the frames before it gave, or the base drawing's.
+// Jump lists elements whose settings in this frame take effect at once,
+// when the frame's label does, rather than moving there from the frame
+// before: what goes to another place instead of travelling, such as a
+// highlight that moves to another edge.
 type motionFrame struct {
 	At    *float64                      `json:"at,omitempty"`
 	Label *motionText                   `json:"label,omitempty"`
 	Set   map[string]map[string]numText `json:"set"`
+	Jump  []string                      `json:"jump,omitempty"`
 }
 
 // A motionText is a text shown as text beside a figure that moves, in
@@ -296,6 +301,16 @@ func checkMotion(m *motion, svg []byte, lang string) error {
 					fail("frame %d, %s: %v", i+1, id, err)
 				}
 			}
+		}
+		slices.Sort(f.Jump)
+		f.Jump = slices.Compact(f.Jump)
+		for _, id := range f.Jump {
+			if _, ok := f.Set[id]; !ok {
+				fail("frame %d makes %q jump, but sets nothing on it", i+1, id)
+			}
+		}
+		if len(f.Jump) == 0 {
+			f.Jump = nil
 		}
 	}
 	if len(targets) > maxMotionTargets {

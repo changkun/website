@@ -621,7 +621,7 @@ func TestTryFiguresMotion(t *testing.T) {
 	if !strings.Contains(string(tr.Files["fig-1.motion.json"]), `"en": "Moved"`) {
 		t.Errorf("the keyframes file is not the corrected one:\n%s", tr.Files["fig-1.motion.json"])
 	}
-	if !strings.Contains(string(tr.Drafts["fig-1.motion.json"]), "It moves") {
+	if d := string(tr.Drafts["fig-1.motion.json"]); !strings.Contains(d, "It moves") || !strings.Contains(d, `"jump": [`) {
 		t.Errorf("the drafts lack the first keyframes:\n%s", tr.Drafts["fig-1.motion.json"])
 	}
 }

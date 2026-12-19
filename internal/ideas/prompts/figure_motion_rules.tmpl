@@ -1,7 +1,8 @@
 The keyframes are a JSON object. For a figure that plays:
 {"control": "play", "duration": 0.8, "hold": 1.5, "frames": [
   {"label": "...", "set": {} },
-  {"label": "...", "set": {"walker": {"transform": "translate(120 0)"}, "edge-2": {"opacity": "1"} } }
+  {"label": "...", "set": {"walker": {"transform": "translate(120 0)"}, "edge-2": {"opacity": "1"} } },
+  {"label": "...", "set": {"highlight": {"x1": "40", "y1": "120", "x2": "130", "y2": "110"} }, "jump": ["highlight"] }
 ] }
 For a figure that follows a slider:
 {"control": "slider", "slider": {"label": "...", "min": 0, "max": 1, "step": 0.05, "unit": ""}, "frames": [
@@ -15,6 +16,7 @@ The fields:
 - "slider": the name of the quantity in {{.Language}}, a few words; the range from min to max; the step a drag moves by, with at most 1000 steps from min to max; and the unit, as a symbol such as %, s or ms, or empty.
 - "frames": 2 to 24 frames, in order. For a slider each frame has "at", its place on the slider, rising from min at the first frame to max at the last; between two frames the drawing shows the state part way.
 - "label": one short sentence in {{.Language}}, plain text, shown under the figure while its frame shows: what happens at that step. Give every frame a label, or none.
+- "jump": optional, the ids of elements whose changes in this frame happen at once instead of moving there from the frame before. They happen when the frame's label shows: as the move into the frame begins, or on a slider halfway to the frame.
 - "set": what the frame changes, by the id of the element, as attributes and their values, each value a string. A frame sets only what differs from the frame before it: what it leaves out keeps the last value a frame gave it, or the drawing's own. The first frame is the drawing as drawn and usually sets nothing.
 
 What a frame may set:
@@ -26,5 +28,7 @@ What a frame may set:
 Nothing else: no text, no other attribute, and no element whose id is not in the list.
 
 Between two frames a value moves smoothly when it has the same form in both, such as two translate()s or two lists of as many points: its numbers change part way. Colours written as #rrggbb blend. Any other change, as of visibility, switches halfway between the frames. So give a moving element the same transform functions, in the same order, in every frame.
+
+Moving smoothly fits what travels: a walker along its path, a curve that grows, a bar that rises, a point sliding along a line. What goes to another place instead, such as a highlight or a marker that moves to another edge or node, a pointer that moves to the next item, or a shape replaced by another, must jump: list its id in "jump" in each frame where it goes elsewhere. Otherwise it slides across everything between the two places.
 
 The frames show what the figure's "motion" describes, in its order, with every element inside the drawing and clear of every label in every frame, and between frames too.

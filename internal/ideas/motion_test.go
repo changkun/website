@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -49,6 +50,8 @@ func TestCheckMotion(t *testing.T) {
 		{"play", play(`{"walker":{"transform":"translate(120 0)"},"edge":{"opacity":"1","stroke":"url(#grad)"},"curve":{"d":"M 40 240 C 90 180 210 180 260 240"},"dot":{"cx":"200","r":"10","fill":"red","visibility":"hidden"},"step-2":{"opacity":"1"}}`), ""},
 		{"slider", slider(okSlider, `[{"at":0,"set":{}},{"at":0.5,"set":{"dot":{"cy":"140"}}},{"at":1,"set":{"dot":{"cy":"180"}}}]`), ""},
 		{"hex colours", play(`{"dot":{"fill":"#1e40af","stroke":"#2563ebcc"}}`), ""},
+		{"a jump", `{"control":"play","frames":[{"set":{}},{"set":{"edge":{"x1":"100"},"dot":{"cx":"1"}},"jump":["edge","edge"]}]}`, ""},
+		{"a jump of nothing set", `{"control":"play","frames":[{"set":{}},{"set":{"dot":{"cx":"1"}},"jump":["edge"]}]}`, `makes "edge" jump, but sets nothing on it`},
 		{"no control", `{"control":"loop","frames":[{"set":{}},{"set":{}}]}`, `control is "loop"`},
 		{"one frame", `{"control":"play","frames":[{"set":{}}]}`, "1 frames"},
 		{"too many frames", `{"control":"play","frames":[` + strings.Repeat(`{"set":{}},`, 24) + `{"set":{}}]}`, "25 frames"},
@@ -121,6 +124,17 @@ func TestCheckMotionCleans(t *testing.T) {
 	}
 	if m.Frames[1].Label != nil {
 		t.Errorf("an empty label was kept: %+v", m.Frames[1].Label)
+	}
+
+	jumpy, err := parseMotion(`{"control":"play","frames":[{"set":{},"jump":[]},{"set":{"edge":{"x1":"100"},"dot":{"cx":"1"}},"jump":["edge","dot","edge"]}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkMotion(jumpy, svg, "en"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(jumpy.Frames); string(b) != `[{"set":{}},{"set":{"dot":{"cx":"1"},"edge":{"x1":"100"}},"jump":["dot","edge"]}]` {
+		t.Errorf("jumps are written as %s", b)
 	}
 
 	bare, err := parseMotion(`{"control":"play","frames":[{"label":"Start"},{"set":{"dot":null,"edge":{"opacity":"1"}}}]}`)
@@ -235,7 +249,7 @@ walker: <g transform="translate(0 0)"> Walker`
 var motionSpec = figureSpec{Kind: "motion", After: "Context", Caption: "A walker crosses.", Alt: "A dot walks.", Brief: "A walker and an edge.", Motion: "The walker moves right; the edge fades in."}
 
 const (
-	goodMotion  = `{"control":"play","frames":[{"label":"The walker starts","set":{}},{"label":"It moves","set":{"walker":{"transform":"translate(120 0)"}}},{"label":"The edge shows","set":{"edge":{"opacity":"1"}}}]}`
+	goodMotion  = `{"control":"play","frames":[{"label":"The walker starts","set":{}},{"label":"It moves","set":{"walker":{"transform":"translate(120 0)"}},"jump":["walker"]},{"label":"The edge shows","set":{"edge":{"opacity":"1"}}}]}`
 	fixedMotion = `{"control":"play","frames":[{"label":"Start","set":{}},{"label":"Moved","set":{"walker":{"transform":"translate(90 0)"}}}]}`
 	badMotion   = `{"control":"play","frames":[{"set":{}},{"set":{"walker":{"onclick":"x()"}}}]}`
 )
@@ -360,6 +374,9 @@ func TestFiguresMotion(t *testing.T) {
 			}
 			if strings.Join(en, "|") != tt.want {
 				t.Errorf("labels = %s, want %s", strings.Join(en, "|"), tt.want)
+			}
+			if tt.write == goodMotion && tt.review == "OK" && !slices.Equal(m.Frames[1].Jump, []string{"walker"}) {
+				t.Errorf("the jump of frame 2 was lost: %+v", m.Frames[1])
 			}
 			if err := checkMotion(&m, f.files["fig-1.zh.svg"], "zh"); err != nil {
 				t.Errorf("the keyframes do not fit the Chinese drawing: %v", err)
