@@ -889,22 +889,12 @@ svg { width: 16px; height: 16px; flex: none; }
 .ifig-readout { margin-left: auto; color: var(--text-secondary); }
 
 /* ---- Figures that move (motion.js) ----
- * The drawing of a deep dive's figure, put in place of its image and
- * played from its keyframes, with a line under it for the label of the
- * step it shows. The labels share one cell, so the line is as tall as the
- * longest and the page does not jump as they change. */
+ * The drawing of a deep dive's figure, played from its keyframes, with a
+ * line under it for the label of the step it shows. The labels share one
+ * cell, so the line is as tall as the longest and the page does not jump
+ * as they change. */
 
-.prose figure.motion .motion-stage {
-    max-width: 100%;
-    margin: 1.6em auto 0;
-    cursor: zoom-in;
-}
-
-.motion-stage svg { display: block; width: 100%; height: auto; }
-
-[data-theme="dark"] .idea-augmented .motion-stage svg {
-    filter: invert(1) hue-rotate(180deg);
-}
+.prose figure.motion a.figure-zoom { margin-bottom: 0; }
 
 .motion-steps {
     display: grid;

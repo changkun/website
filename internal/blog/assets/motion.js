@@ -3,13 +3,14 @@
 // The ideas pipeline publishes a figure that moves as a drawing,
 // fig-N.en.svg and fig-N.zh.svg, and its keyframes, fig-N.motion.json:
 // data that set attributes of the drawing's elements, by id, frame by
-// frame. The blog draws the figure as an image, marked data-motion with
-// the address of the keyframes; feeds, list pages and readers without
-// script keep that image. On an idea's page this script fetches the
-// drawing and the keyframes, cleans the drawing again, puts it in place
-// of the image, and plays it with the controls of ifig.js: in a loop with
-// play, pause and step buttons, or from a slider. Any failure leaves the
-// image.
+// frame. On an idea's page the blog writes the drawing into the page,
+// cleaned by the pipeline's whitelist and with a prefix before its ids,
+// and marks the figure with the address of the keyframes, data-motion, and
+// that prefix, data-prefix; feeds and list pages show the image instead.
+// This script fetches the keyframes, checks them, and plays them on that
+// drawing with the controls of ifig.js: in a loop with play, pause and
+// step buttons, or from a slider. Any failure leaves the drawing still,
+// which is also what readers without script get.
 //
 // It is a file of its own, beside ifig.js rather than in it: ifig.js is
 // the kit every figure script uses, while this is the one player of
@@ -17,26 +18,8 @@
 (function () {
   'use strict';
   var ifig = window.ifig;
-  if (!ifig || !window.fetch || !window.DOMParser || !window.IntersectionObserver) return;
-  var SVG = 'http://www.w3.org/2000/svg';
-  var XLINK = 'http://www.w3.org/1999/xlink';
+  if (!ifig || !window.fetch || !window.IntersectionObserver) return;
 
-  // The drawing is checked as internal/ideas/svg.go checks it: only these
-  // elements and attributes, href only to an element of the drawing, and
-  // url() only to one.
-  var ELEMENTS = set('svg g defs path rect circle ellipse line polyline polygon text tspan textPath ' +
-    'marker linearGradient radialGradient stop clipPath mask');
-  var ATTRIBUTES = set(
-    'fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin ' +
-    'stroke-miterlimit stroke-dasharray stroke-dashoffset opacity color display visibility overflow ' +
-    'clip-path clip-rule mask marker-start marker-mid marker-end paint-order vector-effect ' +
-    'shape-rendering text-rendering font-family font-size font-weight font-style font-variant ' +
-    'letter-spacing word-spacing text-anchor text-decoration dominant-baseline alignment-baseline ' +
-    'baseline-shift writing-mode stop-color stop-opacity ' +
-    'id x y x1 y1 x2 y2 cx cy r rx ry fx fy fr width height d points transform pathLength ' +
-    'dx dy rotate textLength lengthAdjust startOffset offset viewBox preserveAspectRatio ' +
-    'gradientUnits gradientTransform spreadMethod clipPathUnits maskUnits maskContentUnits ' +
-    'markerWidth markerHeight markerUnits refX refY orient href xml:space role aria-label');
   // The attributes keyframes may set, as internal/ideas/motion.go allows.
   var MOVING = set('transform x y cx cy x1 y1 x2 y2 stroke-dashoffset r rx ry width height ' +
     'stroke-width opacity fill-opacity stroke-opacity points d fill stroke stroke-dasharray visibility');
@@ -48,7 +31,6 @@
   var MAX_FRAMES = 24, MAX_VALUE = 4096;
   var NUM = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
   var LOCAL_URL = /url\(\s*['"]?#([A-Za-z_][\w.:-]*)['"]?\s*\)/g;
-  var mounted = 0;
 
   function set(words) {
     var o = Object.create(null);
@@ -66,53 +48,23 @@
     return c.replace(/url\(['"]?#[a-z_][\w.:-]*['"]?\)/g, '').indexOf('url(') < 0;
   }
 
-  // clean keeps of node, an element of a parsed drawing, only what the
-  // lists allow, and returns it, or null if node is not allowed at all.
-  function clean(node) {
-    if (node.namespaceURI !== SVG || !ELEMENTS[node.localName]) return null;
-    Array.prototype.slice.call(node.attributes).forEach(function (a) {
-      var name = a.namespaceURI === XLINK && a.localName === 'href' ? 'href' : a.name;
-      var keep = ATTRIBUTES[name] && !/^on/i.test(name) && safe(a.value) &&
-        (name !== 'href' || /^#[A-Za-z_][\w.:-]*$/.test(a.value));
-      if (!keep || name !== a.name) node.removeAttributeNode(a);
-      if (keep && name !== a.name) node.setAttribute('href', a.value);
-    });
-    Array.prototype.slice.call(node.childNodes).forEach(function (c) {
-      if (c.nodeType === 3) return;
-      if (c.nodeType !== 1 || !clean(c)) node.removeChild(c);
-    });
-    return node;
-  }
 
-  // drawing parses text, an SVG document, cleans it, and gives its ids a
-  // prefix of their own, so that two figures on a page, or the English and
-  // the Chinese drawing of one, never share one; references follow. It
-  // returns the root and the elements by their ids as drawn.
-  function drawing(text, prefix) {
-    var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
-    var root = doc.documentElement;
-    if (doc.getElementsByTagName('parsererror').length || !root || root.localName !== 'svg' || !clean(root)) {
-      throw new Error('the drawing does not parse');
-    }
+  // drawing returns the elements of root, a figure's drawing written into
+  // the page, by their ids as drawn, without prefix; two elements with one
+  // id map to null, and the root to nothing: they never move.
+  function drawing(root, prefix) {
     var ids = Object.create(null);
-    var all = [root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
-    all.forEach(function (n) {
+    Array.prototype.forEach.call(root.querySelectorAll('[id]'), function (n) {
       var id = n.getAttribute('id');
-      if (!id) return;
-      n.setAttribute('id', prefix + id);
-      if (n === root) return; // the root never moves
-      ids[id] = own(ids, id) ? null : n; // two elements with one id: neither moves
+      if (id.indexOf(prefix) !== 0) return;
+      id = id.slice(prefix.length);
+      ids[id] = own(ids, id) ? null : n;
     });
-    all.forEach(function (n) {
-      Array.prototype.slice.call(n.attributes).forEach(function (a) {
-        if (a.name === 'href') n.setAttribute('href', '#' + prefix + a.value.slice(1));
-        else if (a.value.indexOf('url(') >= 0) n.setAttribute(a.name, relink(a.value, prefix));
-      });
-    });
-    // Adopted rather than copied, the elements stay the ones in ids.
-    return { root: document.adoptNode(root), ids: ids, prefix: prefix };
+    return { root: root, ids: ids, prefix: prefix };
   }
 
+  // relink puts prefix before the names in v's url()s, as the blog did
+  // with the drawing.
   function relink(v, prefix) {
     return v.replace(LOCAL_URL, function (m, id) { return 'url(#' + prefix + id + ')'; });
   }
@@ -236,27 +188,15 @@
     return typeof s === 'string' ? s : '';
   }
 
-  // play builds the figure in fig from the drawing and the keyframes, or
-  // throws, leaving the page for the caller to restore.
-  function play(fig, img, svgText, m) {
-    var prefix = 'motion' + (++mounted) + '-';
-    var d = drawing(svgText, prefix);
+  // play plays the keyframes m on the drawing svg of fig, whose ids have
+  // prefix before them, or throws, leaving the page for the caller to
+  // restore.
+  function play(fig, svg, prefix, m) {
+    var d = drawing(svg, prefix);
     var k = keyframes(m, d), keys = k.keys, states = k.states, jumps = k.jumps;
     var lang = langOf(fig);
     var T = function (en, zh) { return lang === 'zh' ? zh : en; };
     var frames = m.frames, n = frames.length;
-
-    var stage = ifig.el('div', { class: 'motion-stage' });
-    var root = d.root;
-    var width = parseFloat(root.getAttribute('width'));
-    root.removeAttribute('width');
-    root.removeAttribute('height');
-    root.setAttribute('role', 'img');
-    root.setAttribute('aria-label', img.getAttribute('alt') || '');
-    if (width > 0) stage.style.maxWidth = width + 'px';
-    stage.appendChild(root);
-    // A click opens the drawing large, as a click on the image did.
-    stage.addEventListener('click', function () { img.click(); });
 
     var steps = ifig.el('div', { class: 'motion-steps' });
     var labels = frames.map(function (f) { return ifig.el('span', { text: textOf(f.label, lang) }, steps); });
@@ -319,7 +259,7 @@
         clock = 0;
         show(cur);
       };
-      var loop = ifig.loop(stage, function (dt) {
+      var loop = ifig.loop(svg, function (dt) {
         clock += dt;
         if (!moving) {
           // The last frame stays twice as long, then the figure starts over.
@@ -350,19 +290,16 @@
     }
 
     if (!frames.some(function (f) { return textOf(f.label, lang); })) steps = null;
-    var anchor = img.closest('a.figure-zoom') || img;
-    fig.insertBefore(stage, anchor);
-    if (steps) fig.insertBefore(steps, anchor);
-    fig.insertBefore(controls, anchor);
-    anchor.style.display = 'none';
+    var after = svg.closest('a.figure-zoom') || svg;
+    if (steps) fig.insertBefore(steps, after.nextSibling);
+    fig.insertBefore(controls, (steps || after).nextSibling);
     fig.classList.add('motion');
-    return [stage, steps, controls];
   }
 
-  function get(url, json) {
+  function get(url) {
     return fetch(url, { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error(url + ': ' + r.status);
-      return json ? r.json() : r.text();
+      return r.json();
     });
   }
 
@@ -374,25 +311,21 @@
   function mount() {
     var figs = document.querySelectorAll('.prose figure[data-motion]');
     Array.prototype.forEach.call(figs, function (fig) {
-      var img = fig.querySelector('img');
-      var src = img && img.getAttribute('src');
+      var svg = fig.querySelector('a.figure-zoom > svg');
       var keys = fig.getAttribute('data-motion');
-      if (!src || !local(src) || !local(keys) || fig.hasAttribute('data-motion-on')) return;
+      var prefix = fig.getAttribute('data-prefix') || '';
+      if (!svg || !/^[A-Za-z_][\w.:-]*$/.test(prefix) || !local(keys) || fig.hasAttribute('data-motion-on')) return;
       fig.setAttribute('data-motion-on', '');
-      Promise.all([get(src, false), get(keys, true)]).then(function (got) {
-        var added = [];
+      get(keys).then(function (m) {
         try {
-          added = play(fig, img, got[0], got[1]);
+          play(fig, svg, prefix, m);
         } catch (e) {
-          Array.prototype.forEach.call(fig.querySelectorAll('.motion-stage, .motion-steps, .ifig-controls'), function (n) { n.remove(); });
-          var a = img.closest('a.figure-zoom') || img;
-          a.style.display = '';
+          Array.prototype.forEach.call(fig.querySelectorAll('.motion-steps, .ifig-controls'), function (n) { n.remove(); });
           fig.classList.remove('motion');
           throw e;
         }
-        return added;
       }).catch(function (e) {
-        if (window.console) console.error('motion: ' + src + ': ' + e.message);
+        if (window.console) console.error('motion: ' + keys + ': ' + e.message);
       });
     });
   }
