@@ -71,4 +71,13 @@ func TestSpeakFake(t *testing.T) {
 			t.Errorf("%s: %s plays %v s, the manifest says %v (%v)", lang, m.Audio, d, m.Duration, err)
 		}
 	}
+
+	// -dry counts only what the folder lacks: here, nothing.
+	var out bytes.Buffer
+	if err := speak(context.Background(), []string{"-blog", blog, "-out", dir, "-only", "ideas/idea-one", "-fake", "-dry"}, &out, l); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "2 page-languages have all their clips") || !strings.Contains(out.String(), "Nothing is left to make.") {
+		t.Errorf("-dry over a folder with every clip:\n%s", out.String())
+	}
 }
