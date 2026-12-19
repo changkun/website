@@ -226,7 +226,8 @@ func (r *blogRenderer) link(w util.BufWriter, src []byte, node ast.Node, enterin
 	return ast.WalkContinue, nil
 }
 
-// plainText is the text of n's children, without markup.
+// plainText is the text of n's children, without markup. The curly quotes
+// and dashes the typographer puts in, as HTML entities, become characters.
 func plainText(n ast.Node, src []byte) []byte {
 	var b bytes.Buffer
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
@@ -234,7 +235,11 @@ func plainText(n ast.Node, src []byte) []byte {
 		case *ast.Text:
 			b.Write(c.Segment.Value(src))
 		case *ast.String:
-			b.Write(c.Value)
+			if c.IsCode() {
+				b.WriteString(gohtml.UnescapeString(string(c.Value)))
+			} else {
+				b.Write(c.Value)
+			}
 		default:
 			b.Write(plainText(c, src))
 		}

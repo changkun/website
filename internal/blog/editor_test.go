@@ -219,7 +219,7 @@ func TestEditorFiles(t *testing.T) {
 
 func TestEditorPreview(t *testing.T) {
 	h := newEditorHandler(t, nil)
-	d := draft{Kind: "post", Body: "Hello ![a figure](fig.png) and $x_1$.\n\n![](clip.mp4)\n\n{{% en %}}\nEnglish\n{{% /en %}}",
+	d := draft{Kind: "post", Body: "Hello ![a \"figure\" -- it's](fig.png) and $x_1$.\n\n![](clip.mp4)\n\n{{% en %}}\nEnglish\n{{% /en %}}",
 		Files: []upload{{Name: "fig.png", SHA: "abc"}, {Name: "clip.mp4", SHA: "def"}}}
 	rec := do(t, h, "POST", "/blog/new/preview", "application/json", asJSON(t, d), true)
 	var res struct {
@@ -229,7 +229,7 @@ func TestEditorPreview(t *testing.T) {
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &res) != nil {
 		t.Fatalf("preview = %d %s", rec.Code, rec.Body)
 	}
-	for _, want := range []string{`<img src="/blog/new/files/abc/fig.png" alt="a figure"`,
+	for _, want := range []string{`<img src="/blog/new/files/abc/fig.png" alt="a “figure” – it’s"`,
 		`<video src="/blog/new/files/def/clip.mp4" controls`, `<div class="lang-en">`, "$x_1$"} {
 		if !strings.Contains(res.HTML, want) {
 			t.Errorf("preview lacks %q:\n%s", want, res.HTML)
