@@ -158,6 +158,7 @@ type event struct {
 var stopCodes = map[string]bool{
 	"invalid_api_key": true, "insufficient_quota": true, "rate_limit_exceeded": true,
 	"billing_hard_limit_reached": true, "account_deactivated": true,
+	"credit_balance_exhausted": true, // a prepaid balance that is used up
 }
 
 // failure is the error an error message reports. Only its code is kept:

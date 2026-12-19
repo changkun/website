@@ -262,15 +262,19 @@ func TestRealtimeFailures(t *testing.T) {
 	fails := func(events ...map[string]any) func(string) []map[string]any {
 		return func(string) []map[string]any { return events }
 	}
-	sv := &service{fail: fails(map[string]any{"type": "error", "error": map[string]any{"type": "insufficient_quota", "code": "insufficient_quota"}})}
-	s, err := realtime(t, sv).Open(ctx, "en")
-	if err != nil {
-		t.Fatal(err)
+	var sv *service
+	var s Session
+	for _, code := range []string{"insufficient_quota", "credit_balance_exhausted"} {
+		sv = &service{fail: fails(map[string]any{"type": "error", "error": map[string]any{"type": "invalid_request_error", "code": code}})}
+		s, err = realtime(t, sv).Open(ctx, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Say(ctx, "Text."); !errors.Is(err, errStop) {
+			t.Errorf("a spent quota, %s: %v", code, err)
+		}
+		s.Close()
 	}
-	if _, err := s.Say(ctx, "Text."); !errors.Is(err, errStop) {
-		t.Errorf("a spent quota: %v", err)
-	}
-	s.Close()
 
 	// A response cut short by its bound is no passage spoken, and the
 	// session is not used again.
