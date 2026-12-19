@@ -263,9 +263,11 @@ title and each heading are chunks of their own. OpenAI's
 `gpt-realtime-2.1-mini` speaks each chunk in the voice `marin`, through the
 Realtime API, in one session per page and language. (OpenAI ends its speech
 models tts-1, tts-1-hd and gpt-4o-mini-tts on 2027-01-06.) The model also
-returns a transcript of what it said. If the transcript differs from the
-chunk by more than 5% of its letters, the chunk is asked for again in a new
-session, three tries in all. If it still differs, that page gets no new
+returns a transcript of what it said. If the transcript leaves out more
+than 5% of the chunk's letters, or adds more than 25% (a symbol read out in
+words, such as "≥" as "at least", adds a few; a voice that runs on adds a
+whole chunk), the chunk is asked for again in a new session, three tries in
+all. If it still differs, that page gets no new
 audio in that language, and the server logs why. `lame` encodes each chunk
 as one clip: MP3 at a constant 48 kbps, mono, 24 kHz, which keeps a voice
 clear at 21 MB an hour. The clips are then joined, with short pauses
