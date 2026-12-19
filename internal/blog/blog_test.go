@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -212,5 +213,62 @@ func TestLive(t *testing.T) {
 				t.Errorf("GET %s = %d, want 404", p, rec.Code)
 			}
 		}
+	}
+}
+
+// TestListen checks that a post or an idea dated 2026 or later carries the
+// Listen button, hidden, with where its audio manifests start, and the
+// player's script; and that an older post and a page of its own carry
+// neither. The script shows the button once a manifest exists.
+func TestListen(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"posts/2026-03-01-spoken.md":  "---\ndate: 2026-03-01T10:00:00+01:00\ntitle: Spoken\nslug: /posts/spoken\n---\n\nRead aloud.\n",
+		"posts/2025-12-31-silent.md":  "---\ndate: 2025-12-31T22:00:00\ntitle: Silent\nslug: /posts/silent\n---\n\nNot read aloud.\n",
+		"ideas/2026-01-02-thought.md": "---\ndate: 2026-01-02T08:00:00\nslug: a-thought\ntitle: A Thought\n---\n\nAn idea.\n",
+		"about/index.md":              "---\ntitle: Bio\ndate: 2013-03-23 18:54:55\n---\n\nAbout me.\n",
+	} {
+		p := filepath.Join(dir, "content", filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := newTestHandler(t, dir)
+	for page, base := range map[string]string{
+		"/blog/posts/spoken/":    "/blog/audio/posts--spoken",
+		"/blog/ideas/a-thought/": "/blog/audio/ideas--a-thought",
+		"/blog/posts/silent/":    "",
+		"/blog/about/":           "",
+	} {
+		rec := get(t, h, page)
+		body := rec.Body.String()
+		if rec.Code != 200 {
+			t.Errorf("GET %s = %d", page, rec.Code)
+			continue
+		}
+		if base == "" {
+			for _, s := range []string{`class="listen"`, `id="listen-bar"`, "listen.js", "has-listen"} {
+				if strings.Contains(body, s) {
+					t.Errorf("GET %s has %q", page, s)
+				}
+			}
+			continue
+		}
+		for _, s := range []string{
+			`<button class="listen" type="button" data-audio="` + base + `" aria-controls="listen-bar" aria-expanded="false" hidden>`,
+			`id="listen-bar" role="region" aria-labelledby="listen-bar-name" hidden>`,
+			`<audio class="listen-audio" preload="none"></audio>`,
+			`<script defer src="/blog/assets/listen.js?v=` + assetVersions["listen.js"] + `"></script>`,
+		} {
+			if !strings.Contains(body, s) {
+				t.Errorf("GET %s lacks %q", page, s)
+			}
+		}
+	}
+	if assetVersions["listen.js"] == "" {
+		t.Error("listen.js is not an asset")
 	}
 }

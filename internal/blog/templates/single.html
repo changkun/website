@@ -4,10 +4,17 @@
     <header class="article-header">
       <h1 class="article-title">{{template "title" .}}</h1>
       {{- if .Dated}}
-      <div class="article-meta">
+      <div class="article-meta{{if $.Audio}} has-listen{{end}}">
         <time datetime="{{.Date.Format "2006-01-02T15:04:05Z07:00"}}">{{.Date.Format "2006-01-02"}}</time>
         {{- if .IsPost}}
         <span>{{.ReadingTime}} min</span>
+        {{- end}}
+        {{- with $.Audio}}
+        <button class="listen" type="button" data-audio="{{.}}" aria-controls="listen-bar" aria-expanded="false" hidden>
+          <svg aria-hidden="true"><use href="#i-headphones"/></svg>
+          <span>{{t "Listen"}}</span>
+          <span class="listen-length"><span class="listen-minutes"></span> {{t "ListenMinutes"}}</span>
+        </button>
         {{- end}}
         <span>PV/UV <span id="urlstat-page-pv"></span>/<span id="urlstat-page-uv"></span></span>
         {{- with $.Edit}}
@@ -74,4 +81,48 @@
   </aside>
   {{- end}}
 </div>
+{{- if $.Audio}}
+{{template "listen-bar" $.Rail}}
+<script defer src="{{asset "listen.js"}}"></script>
+{{- end}}
 {{end}}{{end}}
+
+{{define "listen-bar"}}
+{{- /* The player of a page's audio, hidden until the reader opens it from
+       the Listen button. The words it puts in labels are in listen-words,
+       for the script to read in the page's language. Beside a contents
+       rail, it is as wide as the article and the rail together. */}}
+<div class="listen-bar{{if .}} listen-wide{{end}}" id="listen-bar" role="region" aria-labelledby="listen-bar-name" hidden>
+  <span class="listen-sr" id="listen-bar-name">{{t "ListenPlayer"}}</span>
+  <div class="listen-inner">
+    <div class="listen-resume" hidden>
+      <button class="listen-chip listen-resume-at" type="button">{{t "ListenResumeFrom"}} <span class="listen-resume-time"></span>{{t "ListenResumeEnd"}}</button>
+      <button class="listen-chip listen-restart" type="button">{{t "ListenStartOver"}}</button>
+    </div>
+    <div class="listen-transport">
+      <button class="listen-btn listen-prev" type="button"><svg aria-hidden="true"><use href="#i-skip-back"/></svg></button>
+      <button class="listen-btn listen-play" type="button"><svg class="listen-icon-play" aria-hidden="true"><use href="#i-play"/></svg><svg class="listen-icon-pause" aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <button class="listen-btn listen-next" type="button"><svg aria-hidden="true"><use href="#i-skip-forward"/></svg></button>
+    </div>
+    <div class="listen-progress">
+      <span class="listen-time listen-elapsed">0:00</span>
+      <input class="listen-seek" type="range" min="0" max="1" step="any" value="0">
+      <span class="listen-time listen-total">0:00</span>
+    </div>
+    <span class="listen-note"><span class="listen-ai">{{t "ListenAI"}}</span></span>
+    <button class="listen-btn listen-speed" type="button">1&times;</button>
+    <button class="listen-btn listen-close" type="button"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <audio class="listen-audio" preload="none"></audio>
+  <div class="listen-words" hidden>
+    <span data-word="play">{{t "ListenPlay"}}</span>
+    <span data-word="pause">{{t "ListenPause"}}</span>
+    <span data-word="prev">{{t "ListenPrev"}}</span>
+    <span data-word="next">{{t "ListenNext"}}</span>
+    <span data-word="seek">{{t "ListenSeek"}}</span>
+    <span data-word="speed">{{t "ListenSpeed"}}</span>
+    <span data-word="close">{{t "ListenClose"}}</span>
+    <span data-word="ai">{{t "ListenAI"}}</span>
+  </div>
+</div>
+{{- end}}

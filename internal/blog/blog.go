@@ -28,6 +28,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"changkun.de/x/website/internal/speech"
 )
 
 // Prefix is where the blog is served.
@@ -181,6 +183,7 @@ type view struct {
 	Math        bool     // MathJax typesets the page
 	CanPublish  bool     // the editor can publish, not only preview
 	Edit        string   // where the owner edits the page, a link only the owner is shown
+	Audio       string   // where the page's audio manifests start, before .<lang>.json; empty for a page without audio
 	Entry       *entry   // the post or idea the editor opens, or nil for a new one
 	Scripts     []string // the figure scripts of the post the editor opens, for its preview
 
@@ -566,6 +569,12 @@ func singleView(p *Page) *view {
 		// Hidden, and shown by the page's script to the owner: the page
 		// is the same for everyone, so Cloudflare can keep it.
 		v.Edit = editURL(p)
+	}
+	if p.Dated() && speech.InScope(p.Date) {
+		// The audio is made after the page, so the page carries a hidden
+		// button and where to ask for the manifest; its script shows the
+		// button once the manifest for the reader's language exists.
+		v.Audio = speech.Prefix + speech.Key(p.Path)
 	}
 	return v
 }

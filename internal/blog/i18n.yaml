@@ -32,3 +32,17 @@ StatsTags:   { en: "tags total.",  zh: "个标签" }
 Post:        { en: "Post",     zh: "文章" }
 Contents:    { en: "Contents", zh: "目录" }
 Edit:        { en: "Edit",     zh: "编辑" }
+Listen:      { en: "Listen",   zh: "收听" }
+ListenMinutes: { en: "min",    zh: "分钟" }
+ListenPlayer: { en: "Audio player", zh: "音频播放器" }
+ListenAI:    { en: "AI voice", zh: "AI 合成语音" }
+ListenPlay:  { en: "Play",     zh: "播放" }
+ListenPause: { en: "Pause",    zh: "暂停" }
+ListenPrev:  { en: "Previous section", zh: "上一段" }
+ListenNext:  { en: "Next section", zh: "下一段" }
+ListenSeek:  { en: "Position", zh: "播放位置" }
+ListenSpeed: { en: "Speed",    zh: "播放速度" }
+ListenClose: { en: "Close the player", zh: "关闭播放器" }
+ListenResumeFrom: { en: "Resume from", zh: "从" }
+ListenResumeEnd: { en: "", zh: " 继续" }
+ListenStartOver: { en: "Start over", zh: "从头开始" }
