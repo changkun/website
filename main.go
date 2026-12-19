@@ -34,6 +34,15 @@ func main() {
 	ctx, stop := notifyShutdown(context.Background())
 	defer stop()
 
+	// One subcommand: speak runs the blog's speech pipeline once and
+	// returns, from the same binary that serves the site.
+	if len(os.Args) > 1 && os.Args[1] == "speak" {
+		if err := speak(ctx, os.Args[2:], os.Stdout, l); err != nil {
+			l.Fatalf("speak: %v", err)
+		}
+		return
+	}
+
 	if err := run(ctx, os.Getenv("WEBSITE_ADDR"), l); err != nil {
 		l.Fatalf("changkun.de stopped: %v", err)
 	}
@@ -94,7 +103,9 @@ func serve(ctx context.Context, ln net.Listener, l *log.Logger) error {
 	r.Handle("/", site)
 	r.Handle(library.Prefix, library.Handler(lib))
 	// The audio of the blog's pages, made apart from the checkout.
-	r.Handle(speech.Prefix, speech.Handler(cmp.Or(os.Getenv("AUDIO_DIR"), "/data/audio")))
+	audio := cmp.Or(os.Getenv("AUDIO_DIR"), "/data/audio")
+	r.Handle(speech.Prefix, speech.Handler(audio))
+	startSpeech(ctx, l, audio)
 	r.Handle("/login", own.Handler())
 	r.Handle("/logout", own.Handler())
 	s := &http.Server{
