@@ -96,8 +96,12 @@ builds them again within seconds of the checkout changing, so a `git pull`
 there publishes a post. The addresses are those Hugo, which built the blog
 before, gave the pages, and `internal/blog/testdata/live.txt` lists them;
 `BLOG_CHECKOUT=<checkout> go test ./internal/blog` checks a checkout against
-it. Math between `$` or `$$` reaches MathJax as written. Without a `content`
-folder, the folder is served like any other.
+it. Math between `$` or `$$` reaches MathJax as written. HTML in the
+markdown is written into the page as it is, except in the deep dive of an
+idea, which a model writes: there HTML shows as text, a link or an image
+whose address could run script (`javascript:` and the like) points nowhere,
+and a heading keeps only its anchor. Without a `content` folder, the folder
+is served like any other.
 
 `/blog/new` is the blog's editor, for the owner only: a post or an idea in
 markdown, with files attached by button, drop or paste, up to 25 MB each,
@@ -159,7 +163,9 @@ pipeline fetches the linked pages, generates a title if none is given,
 polishes the idea and translates it, picks a slug, writes a sourced deep
 dive, adds [figures](#figures) to it, translates it, and commits the post to
 `content/ideas/`. If the title or the translation fails, nothing is
-published. `changkun.de/ideas/` redirects to the blog's idea pages.
+published. A `{{%` or `{{<` in the deep dive or its translation is broken
+into `{ {%` or `{ {<`, so that it cannot end the deep dive's block.
+`changkun.de/ideas/` redirects to the blog's idea pages.
 
 ### Models
 
