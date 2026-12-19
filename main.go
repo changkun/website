@@ -25,6 +25,7 @@ import (
 	"changkun.de/x/website/internal/ideas"
 	"changkun.de/x/website/internal/library"
 	"changkun.de/x/website/internal/owner"
+	"changkun.de/x/website/internal/speech"
 )
 
 func main() {
@@ -92,6 +93,8 @@ func serve(ctx context.Context, ln net.Listener, l *log.Logger) error {
 
 	r.Handle("/", site)
 	r.Handle(library.Prefix, library.Handler(lib))
+	// The audio of the blog's pages, made apart from the checkout.
+	r.Handle(speech.Prefix, speech.Handler(cmp.Or(os.Getenv("AUDIO_DIR"), "/data/audio")))
 	r.Handle("/login", own.Handler())
 	r.Handle("/logout", own.Handler())
 	s := &http.Server{

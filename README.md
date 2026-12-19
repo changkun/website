@@ -262,6 +262,7 @@ Copy `.env.template` to `.env`. Publishing from the blog's editor needs
 | `LIBRARY_DIR` | `/data` | Holds `cache.json` and `state/` |
 | `SYNC_INTERVAL` | `15m` | Time between syncs, at least `1m` |
 | `ZOTERO_API_URL` | `https://api.zotero.org` | Zotero Web API root |
+| `AUDIO_DIR` | `/data/audio` | Holds the audio of the blog's pages, served at `/blog/audio/` |
 | `LIBRARY_DEV_OWNER` | | `1` makes requests from this machine the owner, for local runs |
 
 ## License
