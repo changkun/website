@@ -211,8 +211,18 @@ through the same check.
 A diagram is committed as `fig-1.en.svg` and `fig-1.zh.svg`, the second with
 its labels translated; a photo as `fig-1.webp` for both languages. Each goes
 in after the paragraph the plan names, with its caption as the image's title.
-On the dark theme the drawings are inverted. Any failure drops the figure,
-or all of them, logs why, and publishes the idea without.
+On the dark theme the drawings are inverted.
+
+`LLM_TITLE_MODEL` translates the captions, descriptions and labels in one
+call, given each figure's brief: a label is the text of one `<text>`
+element, sent with its lines together and given back line by line, so the
+same words in two places can be translated apart. Texts that come back
+missing are asked for once more; a figure whose texts are still incomplete
+is dropped, and the others publish. Each translated drawing is then
+rendered and shown to `LLM_MODEL`, which may change the text and line
+breaks of labels that overflow, stay untranslated or miss the sense, and
+nothing else. Any failure drops the figure, or all of them, logs why, and
+publishes the idea without.
 
 To try the step on an idea already published, without committing anything:
 
