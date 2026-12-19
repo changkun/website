@@ -25,7 +25,8 @@ import (
 //	website figures -idea content/ideas/2026-04-01-x.md -out /tmp/x
 //
 // The folder gets index.md, the figure files, and drafts/ with each
-// diagram as first drawn, before the model's review of it.
+// diagram as first drawn and the keyframes of a figure that moves as
+// first written, before the model's review of them.
 func figures(ctx context.Context, args []string, l *log.Logger) error {
 	fs := flag.NewFlagSet("figures", flag.ContinueOnError)
 	idea := fs.String("idea", "", "the idea's markdown `file`")
@@ -46,7 +47,7 @@ func figures(ctx context.Context, args []string, l *log.Logger) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
 	t, err := svc.TryFigures(ctx, string(md), *lang)
 	if err != nil {
