@@ -6,17 +6,22 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"io/fs"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"changkun.de/x/website/internal/offline"
 )
 
 // mustRead returns a file of the embedded site.
@@ -266,5 +271,39 @@ func TestBooksInChinese(t *testing.T) {
 		if _, err := fs.Stat(fsys, c[1]); err != nil {
 			t.Errorf("%s: its Chinese cover %s is not in the embedded site", m[1], c[1])
 		}
+	}
+}
+
+// TestBooksCanBeSaved holds every book of the books page that this server
+// has to a button that saves it, and both its editions to a copy that
+// internal/offline makes. A book added without one fails here.
+func TestBooksCanBeSaved(t *testing.T) {
+	books := string(mustRead(t, "books/index.html"))
+	entries := regexp.MustCompile(`(?s)<div class="book-item">\s*<a class="book" href="([^"]+)" data-zh-href="([^"]+)".*?</a>(\s*<div class="book-offline"></div>)?\s*</div>`).FindAllStringSubmatch(books, -1)
+	if want := strings.Count(books, `<a class="book"`); len(entries) != want {
+		t.Fatalf("%d of %d books stand in a book-item, with the address of their Chinese edition second", len(entries), want)
+	}
+	starts := offline.Starts()
+	for _, m := range entries {
+		if here := strings.HasPrefix(m[1], "/"); here != (m[3] != "") {
+			t.Errorf("%s: has a place for the button that saves it: %v, want %v", m[1], m[3] != "", here)
+		} else if !here {
+			continue
+		}
+		for _, start := range m[1:3] {
+			if !slices.Contains(starts, start) {
+				t.Errorf("%s has no copy to save: add the edition to internal/offline/books.go", start)
+			}
+		}
+	}
+}
+
+// TestBooksScriptVersion holds the address of the books page's script to
+// its content, since Cloudflare has browsers keep a script for hours.
+func TestBooksScriptVersion(t *testing.T) {
+	sum := sha256.Sum256(mustRead(t, "books/offline.js"))
+	want := "/books/offline.js?v=" + hex.EncodeToString(sum[:4])
+	if !strings.Contains(string(mustRead(t, "books/index.html")), `src="`+want+`"`) {
+		t.Errorf("the books page does not load %s: set the version after a change to the script", want)
 	}
 }
