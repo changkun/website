@@ -21,8 +21,9 @@
 
                 // The language, chosen as the blog chooses it and under the
                 // blog's key: ?lang= first, then the last choice, then the
-                // browser's languages. The page is written in English; a
-                // Chinese one stays hidden until its text is in place.
+                // first of the browser's languages that is English or
+                // Chinese. The page is written in English; a Chinese one
+                // stays hidden until its text is in place.
                 var q = new URLSearchParams(location.search).get('lang'), l = null;
                 try {
                     if (q === 'zh' || q === 'en') localStorage.setItem('lang', q);
@@ -30,7 +31,8 @@
                 } catch (e) {}
                 if (q === 'zh' || q === 'en') l = q;
                 if (l !== 'zh' && l !== 'en') {
-                    l = /MicroMessenger/i.test(navigator.userAgent) || (navigator.languages || [navigator.language || '']).some(function(s) { return s.indexOf('zh') === 0; }) ? 'zh' : 'en';
+                    var first = (navigator.languages || [navigator.language || '']).filter(function(s) { return /^(zh|en)\b/i.test(s); })[0] || 'en';
+                    l = /MicroMessenger/i.test(navigator.userAgent) || /^zh/i.test(first) ? 'zh' : 'en';
                 }
                 document.documentElement.setAttribute('data-lang', l);
             })();
