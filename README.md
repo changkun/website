@@ -67,8 +67,10 @@ It needs Node and a headless Chromium: set `CHROMIUM` to a binary on disk,
 or run `npx playwright-core install chromium-headless-shell` in
 `tools/covers/` once. Run it again when a book changes its cover. A book
 that joins the page goes into one of the themes (a `<section class="theme">`
-on the page, and onto the homepage at the same place in the order) and into
-the list in `covers.mjs`.
+on the page, and into the homepage's Books group at the same place in the
+order) and into the list in `covers.mjs`. The homepage's CSS holds how many
+rows its books take in two and in three columns; a test names the right
+numbers when they are off.
 
 ## Books in two languages
 
