@@ -43,7 +43,7 @@ const books = [
   { name: 'alignbook', url: 'https://changkun.de/alignbook/en/', zh: 'https://changkun.de/alignbook/zh/', sel: '.book-cover' },
   { name: 'minterp', url: drawn, zh: drawnZh, sel: '#minterp' },
   { name: 'minllm', url: drawn, zh: drawnZh, sel: '#minllm' },
-  { name: 'unverifiable-world', url: 'https://changkun.de/unverifiable-world/en/', zh: 'https://changkun.de/unverifiable-world/', key: 'uw_lang', sel: '.cv' },
+  { name: 'unverifiable-world', url: 'https://changkun.de/unverifiable-world/en/', zh: 'https://changkun.de/unverifiable-world/zh/', sel: '.book-cover' },
   { name: 'consensus-theories', url: 'https://changkun.de/consensus-theories/en/', zh: 'https://changkun.de/consensus-theories/zh/', sel: '.book-cover' },
   { name: 'public-relations', url: 'https://changkun.de/public-relations/en/', zh: 'https://changkun.de/public-relations/zh/', sel: '.book-cover' },
   { name: 'agent-eval', url: 'https://changkun.de/agent-eval/en/', zh: 'https://changkun.de/agent-eval/zh/', sel: '.book-cover' },
