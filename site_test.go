@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -176,6 +177,38 @@ func TestHomeListsEveryBook(t *testing.T) {
 	}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Errorf("the home page lists the books in another order than the books page:\nhome:  %v\nbooks: %v", got, want)
+	}
+}
+
+// TestHomeBookRows holds the rows of the home page's Books group to the
+// number of books in it. The group is a grid filled column by column, so
+// with too few rows the last books spill into a column of their own, and
+// with too many the columns end uneven.
+func TestHomeBookRows(t *testing.T) {
+	home := string(mustRead(t, "index.html"))
+
+	group := regexp.MustCompile(`(?s)<div class="col books">.*?<div class="col-links">(.*?)</div>`).FindStringSubmatch(home)
+	if group == nil {
+		t.Fatal("no Books group found on the home page: its markup changed and this test has to follow")
+	}
+	n := strings.Count(group[1], "<a ")
+
+	for _, tt := range []struct {
+		name    string
+		columns int
+	}{
+		{"--rows-in-two", 2},
+		{"--rows-in-three", 3},
+	} {
+		// The first setting in the file is the one of .books.
+		m := regexp.MustCompile(tt.name + `: ([0-9]+);`).FindStringSubmatch(home)
+		if m == nil {
+			t.Errorf("%s is not set on the home page", tt.name)
+			continue
+		}
+		if want := strconv.Itoa((n + tt.columns - 1) / tt.columns); m[1] != want {
+			t.Errorf("%s is %s, want %s for %d books", tt.name, m[1], want, n)
+		}
 	}
 }
 
