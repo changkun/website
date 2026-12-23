@@ -240,7 +240,7 @@
             .books .col-links {
                 display: grid;
                 grid-auto-flow: column;
-                grid-template-rows: repeat(var(--rows-in-three), auto);
+                grid-template-rows: repeat(var(--rows-in-two), auto);
                 justify-content: space-between;
                 gap: 10px 24px;
             }
@@ -310,11 +310,15 @@
                         "research writing books connect"
                         "research build books connect";
                 }
-
-                .books .col-links { grid-template-rows: repeat(var(--rows-in-two), auto); }
             }
 
-            /* On a phone everything stands on the same two columns. */
+            /* Below the other links they take three columns, where the
+             * longest titles fit side by side on one line each. */
+            @media (min-width: 760px) and (max-width: 967px) {
+                .books .col-links { grid-template-rows: repeat(var(--rows-in-three), auto); }
+            }
+
+            /* On a phone the groups stand on two columns. */
             @media (max-width: 640px) {
                 .links {
                     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -336,6 +340,15 @@
                 }
 
                 .connect { --rows-in-two: 4; }
+            }
+
+            /* Too narrow for two titles side by side: a book to a line, as
+             * wrapped titles would set the rows at uneven distances. */
+            @media (max-width: 579px) {
+                .books .col-links {
+                    grid-auto-flow: row;
+                    grid-template: none;
+                }
             }
 
             @media (max-width: 600px) {
