@@ -307,3 +307,19 @@ func TestBooksScriptVersion(t *testing.T) {
 		t.Errorf("the books page does not load %s: set the version after a change to the script", want)
 	}
 }
+
+// TestWorkerIsKeptNowhere holds the service worker of the saved books out of
+// every cache, so that a correction reaches the readers who have it.
+func TestWorkerIsKeptNowhere(t *testing.T) {
+	rec := httptest.NewRecorder()
+	edgeCache(FileServer(fsys)).ServeHTTP(rec, httptest.NewRequest("GET", worker, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET %s = %d", worker, rec.Code)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	if got := rec.Header().Get("Cloudflare-CDN-Cache-Control"); got != "" {
+		t.Errorf("Cloudflare-CDN-Cache-Control = %q, want none", got)
+	}
+}

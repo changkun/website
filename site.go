@@ -29,13 +29,21 @@ var statusPages = map[string]int{
 	"/404.html": http.StatusNotFound,
 }
 
+// worker answers for the books a reader saved. A mistake in it would stay
+// with those readers for as long as an old one is served, so no cache keeps
+// it.
+const worker = "/offline-sw.js"
+
 // FileServer is http.FileServerFS(fsys), except that statusPages are served
-// with their error status.
+// with their error status, and worker is kept by no cache.
 func FileServer(fsys fs.FS) http.Handler {
 	files := http.FileServerFS(fsys)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if code, ok := statusPages[r.URL.Path]; ok {
 			w = &statusOverride{ResponseWriter: w, code: code}
+		}
+		if r.URL.Path == worker {
+			w.Header().Set("Cache-Control", "no-store")
 		}
 		files.ServeHTTP(w, r)
 	})
