@@ -29,6 +29,7 @@ import (
 	"changkun.de/x/website/internal/blog"
 	"changkun.de/x/website/internal/ideas"
 	"changkun.de/x/website/internal/library"
+	"changkun.de/x/website/internal/offline"
 	"changkun.de/x/website/internal/owner"
 	"changkun.de/x/website/internal/speech"
 )
@@ -117,6 +118,8 @@ func serve(ctx context.Context, ln net.Listener, l *log.Logger) error {
 
 	r.Handle("/", site)
 	r.Handle(library.Prefix, library.Handler(lib))
+	// What a reader saves to read a book without a connection.
+	r.Handle(offline.Prefix, offline.Handler(os.Getenv("WWW_DIR"), fsys, l))
 	// The audio of the blog's pages, made apart from the checkout.
 	audio := cmp.Or(os.Getenv("AUDIO_DIR"), "/data/audio")
 	r.Handle(speech.Prefix, speech.Handler(audio))
