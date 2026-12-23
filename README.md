@@ -7,7 +7,8 @@ One Go binary serves changkun.de:
   (`static/books/index.html`) under the same name and in the same order; a
   test fails when a book is on one page and not on the other. The books
   page stands the books face-out on shelves, one shelf to a theme, each
-  book with its cover; see [Covers](#covers).
+  book with its cover; see [Covers](#covers). A button switches it between
+  English and Chinese; see [Books in two languages](#books-in-two-languages).
 - `/<folder>/` serves each folder of `WWW_DIR`, such as the books and the
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
@@ -52,9 +53,10 @@ is made.
 ## Covers
 
 Each book on the books page stands on its theme's shelf as its cover, a
-WebP in `static/books/covers/`, 450 pixels wide. `make covers` writes them all (or `node covers.mjs
+WebP in `static/books/covers/`, 450 pixels wide, and the cover of its Chinese
+edition in `static/books/covers/zh/`. `make covers` writes them all (or `node covers.mjs
 <name>...` in `tools/covers/` for some): a book whose site shows a cover is
-photographed from its English landing page, so the image is what a reader
+photographed from the landing page of each language, so the image is what a reader
 finds after the click, and a book without one gets the cover drawn for it in
 `tools/covers/drawn.html`. The script then sets each `<img>` on the page to
 the file's size and to a `?v=` of its content, since browsers keep an image
@@ -67,6 +69,16 @@ or run `npx playwright-core install chromium-headless-shell` in
 that joins the page goes into one of the themes (a `<section class="theme">`
 on the page, and onto the homepage at the same place in the order) and into
 the list in `covers.mjs`.
+
+## Books in two languages
+
+The books page is written in English, and each element carries its Chinese in
+`data-zh`; `data-zh-href`, `data-zh-src`, and `data-zh-height` hold a book's
+Chinese edition and cover. The page opens in the language of `?lang=en` or
+`?lang=zh`, else the last choice made here or on the blog (both keep it in
+`localStorage` as `lang`), else the browser's. English links name the English
+edition explicitly, since some books' bare addresses open the Chinese one. A
+test fails when a book has no Chinese title, edition, or cover.
 
 ## Folders
 

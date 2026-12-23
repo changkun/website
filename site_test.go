@@ -137,7 +137,7 @@ func TestHomeListsEveryBook(t *testing.T) {
 
 	type book struct{ href, title string }
 	var listed []book
-	entry := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)">.*?<h3 class="book-title">([^<]+)</h3>`)
+	entry := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)"[^>]*>.*?<h3 class="book-title"[^>]*>([^<]+)</h3>`)
 	for _, m := range entry.FindAllStringSubmatch(books, -1) {
 		listed = append(listed, book{norm(m[1]), strings.TrimSpace(m[2])})
 	}
@@ -185,7 +185,7 @@ func TestHomeListsEveryBook(t *testing.T) {
 // fails here.
 func TestBooksHaveCovers(t *testing.T) {
 	books := string(mustRead(t, "books/index.html"))
-	entry := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)">(.*?)</a>`)
+	entry := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)"[^>]*>(.*?)</a>`)
 	cover := regexp.MustCompile(`<img class="book-cover" src="/(books/covers/[^"?]+\.webp)\?v=[0-9a-f]{8}" width="([1-9][0-9]*)" height="([1-9][0-9]*)"`)
 	entries := entry.FindAllStringSubmatch(books, -1)
 	if len(entries) == 0 {
@@ -199,6 +199,39 @@ func TestBooksHaveCovers(t *testing.T) {
 		}
 		if _, err := fs.Stat(fsys, c[1]); err != nil {
 			t.Errorf("%s: its cover %s is not in the embedded site", m[1], c[1])
+		}
+	}
+}
+
+// TestBooksInChinese holds every book of the books page to its Chinese
+// half, which the language button shows: a Chinese edition to open, a
+// title, and a cover that the embedded site has.
+func TestBooksInChinese(t *testing.T) {
+	books := string(mustRead(t, "books/index.html"))
+	entries := regexp.MustCompile(`(?s)<a class="book" href="([^"]+)"([^>]*)>(.*?)</a>`).FindAllStringSubmatch(books, -1)
+	if len(entries) == 0 {
+		t.Fatal("no book found on the books page: its markup changed and this test has to follow")
+	}
+	title := regexp.MustCompile(`<h3 class="book-title" data-zh="[^"]+">`)
+	untranslated := regexp.MustCompile(`<p class="book-(?:sub|desc)">`)
+	cover := regexp.MustCompile(`data-zh-src="/(books/covers/zh/[^"?]+\.webp)\?v=[0-9a-f]{8}" data-zh-height="[1-9][0-9]*"`)
+	for _, m := range entries {
+		if !strings.Contains(m[2], `data-zh-href="`) {
+			t.Errorf("%s has no data-zh-href, the address of its Chinese edition", m[1])
+		}
+		if !title.MatchString(m[3]) {
+			t.Errorf("%s has no Chinese title in data-zh", m[1])
+		}
+		if untranslated.MatchString(m[3]) {
+			t.Errorf("%s has a subtitle or description without data-zh", m[1])
+		}
+		c := cover.FindStringSubmatch(m[3])
+		if c == nil {
+			t.Errorf("%s has no Chinese cover with a height and version; run make covers", m[1])
+			continue
+		}
+		if _, err := fs.Stat(fsys, c[1]); err != nil {
+			t.Errorf("%s: its Chinese cover %s is not in the embedded site", m[1], c[1])
 		}
 	}
 }

@@ -15,38 +15,45 @@ language courses.
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   body { margin: 0; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; background: #888; }
-  .cover { position: relative; width: 400px; aspect-ratio: 2 / 3; container-type: inline-size; overflow: hidden; background: var(--paper); color: var(--ink); font-family: 'Inter', sans-serif; }
+  .cover { position: relative; width: 400px; aspect-ratio: 2 / 3; container-type: inline-size; overflow: hidden; background: var(--paper); color: var(--ink); font-family: 'Inter', 'PingFang SC', sans-serif; }
   .cover svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .cover svg text { font-family: 'Inter', sans-serif; }
   .text { position: absolute; top: 7.5%; left: 9%; right: 8%; display: flex; flex-direction: column; }
-  .author { font: 500 4.4cqw/1 'Inter', sans-serif; opacity: 0.7; margin-bottom: 8.5cqw; }
-  .title { font: 600 11cqw/1.05 'Inter', sans-serif; letter-spacing: -0.025em; text-wrap: balance; }
+  .author { font: 500 4.4cqw/1 'Inter', 'PingFang SC', sans-serif; opacity: 0.7; margin-bottom: 8.5cqw; }
+  .title { font: 600 11cqw/1.05 'Inter', 'PingFang SC', sans-serif; letter-spacing: -0.025em; text-wrap: balance; }
   .long .title { font-size: 8.6cqw; }
-  .sub { font: 400 4.6cqw/1.35 'Inter', sans-serif; opacity: 0.8; margin-top: 5cqw; max-width: 22ch; text-wrap: balance; }
+  :lang(zh) .title { font-size: 11cqw; line-height: 1.2; letter-spacing: 0; }
+  .sub { font: 400 4.6cqw/1.35 'Inter', 'PingFang SC', sans-serif; opacity: 0.8; margin-top: 5cqw; max-width: 22ch; text-wrap: balance; }
 </style>
 </head>
 <body>
 <div class="cover long" id="minterp" style="--paper:#f4f4f4; --ink:#0d0d0d">
   <svg viewBox="0 0 400 600"></svg>
-  <div class="text"><span class="author">Changkun Ou</span><span class="title">Interpretability by Hand</span><span class="sub">On a Model You Can Train</span></div>
+  <div class="text"><span class="author" data-zh="欧长坤">Changkun Ou</span><span class="title" data-zh="动手学<br>可解释性">Interpretability by Hand</span><span class="sub" data-zh="拆解一个自己训练的语言模型">On a Model You Can Train</span></div>
 </div>
 <div class="cover long" id="minllm" style="--paper:#f3f2ee; --ink:#1a1a19">
   <svg viewBox="0 0 400 600"></svg>
-  <div class="text"><span class="author">Changkun Ou</span><span class="title">A Language Model from Scratch</span><span class="sub">The Whole Pipeline, on a Laptop</span></div>
+  <div class="text"><span class="author" data-zh="欧长坤">Changkun Ou</span><span class="title" data-zh="从零实现<br>语言模型">A Language Model from Scratch</span><span class="sub" data-zh="从分词器到强化学习">The Whole Pipeline, on a Laptop</span></div>
 </div>
 <div class="cover" id="bazel-for-go" style="--paper:#f6f6f6; --ink:#1f1f1f">
   <svg viewBox="0 0 400 600"></svg>
-  <div class="text"><span class="author">Changkun Ou</span><span class="title">Bazel for Go</span><span class="sub">What Scales and What Doesn't</span></div>
+  <div class="text"><span class="author" data-zh="欧长坤">Changkun Ou</span><span class="title">Bazel for Go</span><span class="sub" data-zh="哪些能随规模扩展，<br>哪些不能">What Scales and What Doesn't</span></div>
 </div>
 <div class="cover" id="swedish-tutorial" style="--paper:#f4f4f4; --ink:#0d0d0d">
   <svg viewBox="0 0 400 600"></svg>
-  <div class="text"><span class="author">Changkun Ou</span><span class="title">Swedish<br>Tutorial</span><span class="sub">From Zero to B1</span></div>
+  <div class="text"><span class="author" data-zh="欧长坤">Changkun Ou</span><span class="title" data-zh="瑞典语<br>零基础教程">Swedish<br>Tutorial</span><span class="sub" data-zh="从零到 B1">From Zero to B1</span></div>
 </div>
 <div class="cover" id="german-tutorial" style="--paper:#f4f4f4; --ink:#0d0d0d">
   <svg viewBox="0 0 400 600"></svg>
-  <div class="text"><span class="author">Changkun Ou</span><span class="title">German<br>Tutorial</span><span class="sub">From Zero to B2</span></div>
+  <div class="text"><span class="author" data-zh="欧长坤">Changkun Ou</span><span class="title" data-zh="德语<br>零基础教程">German<br>Tutorial</span><span class="sub" data-zh="从零到 B2">From Zero to B2</span></div>
 </div>
 <script>
+// ?lang=zh draws the covers of the Chinese editions.
+if (new URLSearchParams(location.search).get('lang') === 'zh') {
+  document.documentElement.lang = 'zh-CN';
+  document.querySelectorAll('[data-zh]').forEach((e) => { e.innerHTML = e.dataset.zh; });
+}
+
 // A seeded generator, so a cover comes out the same on every render.
 function rng(seed) {
   return function() {

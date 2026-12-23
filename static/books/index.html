@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="light dark">
         <meta name="description" content="Books by Changkun Ou, from systems to agents, and what it means to trust them.">
-        <title>Books · Changkun Ou</title>
+        <title data-zh="著作 · 欧长坤">Books · Changkun Ou</title>
         <link rel="icon" href="/logo.png">
         <script>
             // Before the styles, so a dark page never paints light first.
@@ -18,6 +18,21 @@
                     t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
                 }
                 document.documentElement.setAttribute('data-theme', t);
+
+                // The language, chosen as the blog chooses it and under the
+                // blog's key: ?lang= first, then the last choice, then the
+                // browser's languages. The page is written in English; a
+                // Chinese one stays hidden until its text is in place.
+                var q = new URLSearchParams(location.search).get('lang'), l = null;
+                try {
+                    if (q === 'zh' || q === 'en') localStorage.setItem('lang', q);
+                    l = localStorage.getItem('lang');
+                } catch (e) {}
+                if (q === 'zh' || q === 'en') l = q;
+                if (l !== 'zh' && l !== 'en') {
+                    l = /MicroMessenger/i.test(navigator.userAgent) || (navigator.languages || [navigator.language || '']).some(function(s) { return s.indexOf('zh') === 0; }) ? 'zh' : 'en';
+                }
+                document.documentElement.setAttribute('data-lang', l);
             })();
         </script>
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,11 +101,14 @@
 
             .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-            /* Where the home page has it. */
-            .theme-toggle {
-                position: absolute;
-                top: 16px;
-                right: 16px;
+            [data-lang="zh"]:not([lang^="zh"]) body { visibility: hidden; }
+
+            /* The language and theme buttons, the theme's where the home
+             * page has it. */
+            .toggles { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
+
+            .theme-toggle,
+            .lang-toggle {
                 width: 36px;
                 height: 36px;
                 display: flex;
@@ -105,7 +123,10 @@
                 transition: color 0.2s, background-color 0.2s;
             }
 
-            .theme-toggle:hover { color: var(--text); background: var(--bg-raised); }
+            .lang-toggle { width: auto; min-width: 44px; padding: 0 10px; font: 500 13px/1 var(--sans); white-space: nowrap; }
+
+            .theme-toggle:hover,
+            .lang-toggle:hover { color: var(--text); background: var(--bg-raised); }
 
             .theme-toggle svg { width: 18px; height: 18px; }
 
@@ -275,6 +296,9 @@
 
             .book-sub { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); text-wrap: pretty; }
 
+            /* A Chinese line breaks between phrases, which a zero-width space marks. */
+            :lang(zh) .book-sub { word-break: keep-all; overflow-wrap: anywhere; }
+
             /* What a book is about is read out with its link, and not
              * shown: on a shelf the cover, title and subtitle say it. */
             .book-desc {
@@ -327,153 +351,156 @@
             <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></g></symbol>
         </svg>
 
-        <button class="theme-toggle" type="button" aria-label="Toggle theme">
-            <svg class="icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
-            <svg class="icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
-        </button>
+        <div class="toggles">
+            <button class="lang-toggle" type="button" lang="zh-CN" aria-label="切换到中文">中文</button>
+            <button class="theme-toggle" type="button" aria-label="Toggle theme">
+                <svg class="icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+                <svg class="icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+            </button>
+        </div>
 
         <main>
-            <h1>Books</h1>
-            <p class="lede">From systems to agents, and what it means to trust them.</p>
+            <h1 data-zh="著作">Books</h1>
+            <p class="lede" data-zh="从系统到智能体，以及信任它们意味着什么。">From systems to agents, and what it means to trust them.</p>
 
             <div class="shelves">
                 <section class="theme" aria-labelledby="t-safety">
-                    <div class="theme-head"><h2 class="theme-title" id="t-safety">AI safety</h2><p class="theme-note">A series of three, in reading order, with a companion.</p></div>
-                    <a class="book" href="/scalable-oversight/en/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/scalable-oversight.webp?v=7cf7da76" width="450" height="675" alt=""></span></span>
+                    <div class="theme-head"><h2 class="theme-title" id="t-safety" data-zh="AI 安全">AI safety</h2><p class="theme-note" data-zh="三本一组，按阅读顺序排列，另有一本姊妹篇。">A series of three, in reading order, with a companion.</p></div>
+                    <a class="book" href="/scalable-oversight/en/" data-zh-href="/scalable-oversight/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/scalable-oversight.webp?v=7cf7da76" width="450" height="675" data-zh-src="/books/covers/zh/scalable-oversight.webp?v=f33ddf96" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <div class="book-head"><span class="book-num" aria-hidden="true">1</span><h3 class="book-title">Scalable Oversight</h3></div>
-                            <p class="book-sub">An Introduction: When an AI's Output Exceeds Your Ability to Judge It</p>
-                            <p class="book-desc">A first textbook around one question: an AI wrote a program you cannot follow, so how do you decide whether to use it? It needs school mathematics only.</p>
+                            <div class="book-head"><span class="book-num" aria-hidden="true">1</span><h3 class="book-title" data-zh="Scalable Oversight 入门">Scalable Oversight</h3></div>
+                            <p class="book-sub" data-zh="当 AI 的输出&#8203;超出你的&#8203;判断能力">An Introduction: When an AI's Output Exceeds Your Ability to Judge It</p>
+                            <p class="book-desc" data-zh="AI 写出了一段你看不懂的程序，你怎样决定要不要用它？全书围绕这一个问题展开，只要求高中数学。">A first textbook around one question: an AI wrote a program you cannot follow, so how do you decide whether to use it? It needs school mathematics only.</p>
                         </div>
                     </a>
-                    <a class="book" href="/alignbook/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/alignbook.webp?v=a517fbc1" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/alignbook/en/" data-zh-href="/alignbook/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/alignbook.webp?v=a517fbc1" width="450" height="675" data-zh-src="/books/covers/zh/alignbook.webp?v=548714e5" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <div class="book-head"><span class="book-num" aria-hidden="true">2</span><h3 class="book-title">AI Alignment</h3></div>
-                            <p class="book-sub">From the Optimization Problem to the Institutions Around It</p>
-                            <p class="book-desc">Alignment as four stacked problems, specification, instillation, verification, and maintenance under pressure, and as a problem of delegation under an asymmetry of competence and visibility.</p>
+                            <div class="book-head"><span class="book-num" aria-hidden="true">2</span><h3 class="book-title" data-zh="AI 对齐">AI Alignment</h3></div>
+                            <p class="book-sub" data-zh="从优化问题到制度">From the Optimization Problem to the Institutions Around It</p>
+                            <p class="book-desc" data-zh="怎样让训练出来的系统做我们真正想要的事，它会怎样出错，人们怎样检查；以及经济学、法学和生物学对于把事情交给一个无法时刻看着的人，已经知道些什么。">Alignment as four stacked problems, specification, instillation, verification, and maintenance under pressure, and as a problem of delegation under an asymmetry of competence and visibility.</p>
                         </div>
                     </a>
-                    <a class="book" href="/minterp/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/minterp.webp?v=7c0a7390" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/minterp/" data-zh-href="/minterp/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/minterp.webp?v=7c0a7390" width="450" height="675" data-zh-src="/books/covers/zh/minterp.webp?v=129be7e0" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <div class="book-head"><span class="book-num" aria-hidden="true">3</span><h3 class="book-title">Interpretability by Hand</h3></div>
-                            <p class="book-sub">On a Model You Can Train</p>
-                            <p class="book-desc">One thing a small language model does, followed through the methods for looking inside a network: reading activations, probes, patching, circuits, sparse autoencoders, and steering.</p>
+                            <div class="book-head"><span class="book-num" aria-hidden="true">3</span><h3 class="book-title" data-zh="动手学可解释性">Interpretability by Hand</h3></div>
+                            <p class="book-sub" data-zh="拆解一个&#8203;自己训练的&#8203;语言模型">On a Model You Can Train</p>
+                            <p class="book-desc" data-zh="围绕一个小语言模型会做的一件事，把观察网络内部的方法走一遍：读取激活、探针、修补、回路、稀疏自编码器与引导。">One thing a small language model does, followed through the methods for looking inside a network: reading activations, probes, patching, circuits, sparse autoencoders, and steering.</p>
                         </div>
                     </a>
-                    <a class="book" href="/minllm/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/minllm.webp?v=b3811560" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/minllm/" data-zh-href="/minllm/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/minllm.webp?v=b3811560" width="450" height="675" data-zh-src="/books/covers/zh/minllm.webp?v=55dcfa47" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <div class="book-head"><span class="book-num" aria-hidden="true">+</span><h3 class="book-title">A Language Model from Scratch</h3></div>
-                            <p class="book-sub">The companion · The Whole Pipeline, on a Laptop</p>
-                            <p class="book-desc">The pipeline that builds the model the third book looks inside: from raw text to a tokenizer, a pretrained model, an inference engine, a chat model, and reinforcement learning, small enough to run on a laptop.</p>
+                            <div class="book-head"><span class="book-num" aria-hidden="true">+</span><h3 class="book-title" data-zh="从零实现语言模型">A Language Model from Scratch</h3></div>
+                            <p class="book-sub" data-zh="姊妹篇 · 从分词器&#8203;到强化学习">The companion · The Whole Pipeline, on a Laptop</p>
+                            <p class="book-desc" data-zh="第三本书拆解的模型就由这条流水线做出：从原始文本到分词器、预训练模型、推理引擎、对话模型和强化学习，小到能在一台笔记本电脑上运行。">The pipeline that builds the model the third book looks inside: from raw text to a tokenizer, a pretrained model, an inference engine, a chat model, and reinforcement learning, small enough to run on a laptop.</p>
                         </div>
                     </a>
                 </section>
                 <section class="theme" aria-labelledby="t-trust">
-                    <div class="theme-head"><h2 class="theme-title" id="t-trust">Trust and judgment</h2></div>
-                    <a class="book" href="/unverifiable-world">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/unverifiable-world.webp?v=46b6c583" width="450" height="630" alt=""></span></span>
+                    <div class="theme-head"><h2 class="theme-title" id="t-trust" data-zh="信任与判断">Trust and judgment</h2></div>
+                    <a class="book" href="/unverifiable-world/en/" data-zh-href="/unverifiable-world/" data-lang-key="uw_lang">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/unverifiable-world.webp?v=f42d36fc" width="450" height="630" data-zh-src="/books/covers/zh/unverifiable-world.webp?v=51b66a87" data-zh-height="630" alt=""></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">An Unverifiable World</h3>
-                            <p class="book-desc">On knowledge, trust, and judgment when we can no longer verify what machines produce.</p>
+                            <h3 class="book-title" data-zh="这个无法验证的世界">An Unverifiable World</h3>
+                            <p class="book-desc" data-zh="当对错无从验证，有限的主体如何行动得当？">On knowledge, trust, and judgment when we can no longer verify what machines produce.</p>
                         </div>
                     </a>
-                    <a class="book" href="/consensus-theories/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/consensus-theories.webp?v=8215a977" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/consensus-theories/en/" data-zh-href="/consensus-theories/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/consensus-theories.webp?v=8215a977" width="450" height="675" data-zh-src="/books/covers/zh/consensus-theories.webp?v=5d86f4eb" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Consensus</h3>
-                            <p class="book-sub">From Protocols to Institutions</p>
-                            <p class="book-desc">How a group that disagrees forms one decision and keeps going: protocols, voting, collective judgment, organizations, and what cheap proposals from AI change.</p>
+                            <h3 class="book-title" data-zh="共识">Consensus</h3>
+                            <p class="book-sub" data-zh="从协议到制度">From Protocols to Institutions</p>
+                            <p class="book-desc" data-zh="群体如何在分歧中形成一致并继续前进：协议、投票、集体判断、组织，以及 AI 改变了什么。">How a group that disagrees forms one decision and keeps going: protocols, voting, collective judgment, organizations, and what cheap proposals from AI change.</p>
                         </div>
                     </a>
-                    <a class="book" href="/public-relations/en/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/public-relations.webp?v=33876672" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/public-relations/en/" data-zh-href="/public-relations/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/public-relations.webp?v=33876672" width="450" height="675" data-zh-src="/books/covers/zh/public-relations.webp?v=c4f53161" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Nine Lectures on Public Relations</h3>
-                            <p class="book-desc">How an organization deals with the people it answers to: the field's history and theory, how its effects are measured, everyday practice and crises, ethics and law, and the practices still in dispute.</p>
+                            <h3 class="book-title" data-zh="公共关系九讲">Nine Lectures on Public Relations</h3>
+                            <p class="book-desc" data-zh="公共关系这门学科的九讲：历史、理论、测量、实务、伦理与法律，以及尚无共识的当代做法。">How an organization deals with the people it answers to: the field's history and theory, how its effects are measured, everyday practice and crises, ethics and law, and the practices still in dispute.</p>
                         </div>
                     </a>
-                    <a class="book" href="/agent-eval/en/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/agent-eval.webp?v=01632e8c" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/agent-eval/en/" data-zh-href="/agent-eval/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/agent-eval.webp?v=4d397843" width="450" height="675" data-zh-src="/books/covers/zh/agent-eval.webp?v=ae511b9e" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Agent Evaluation</h3>
-                            <p class="book-sub">Measurement, System Design, and Practice by Domain</p>
-                            <p class="book-desc">How to tell whether an AI agent can be trusted with a task: evaluation designed as a measurement, from the decision it serves through tasks, environments, grading, statistics, and reports, then the infrastructure, seven domains, adversarial conditions, and production.</p>
+                            <h3 class="book-title" data-zh="Agent 评估">Agent Evaluation</h3>
+                            <p class="book-sub" data-zh="测量原理、系统设计&#8203;与领域实践">Measurement, System Design, and Practice by Domain</p>
+                            <p class="book-desc" data-zh="怎样判断一个 AI agent 能不能托付一项任务：把评估当作测量来设计，从它要支持的决定出发，到任务、环境、评分、统计和报告，再到基础设施、七个领域、对抗条件和生产环境。">How to tell whether an AI agent can be trusted with a task: evaluation designed as a measurement, from the decision it serves through tasks, environments, grading, statistics, and reports, then the infrastructure, seven domains, adversarial conditions, and production.</p>
                         </div>
                     </a>
                 </section>
                 <section class="theme" aria-labelledby="t-math">
-                    <div class="theme-head"><h2 class="theme-title" id="t-math">Mathematics</h2></div>
-                    <a class="book" href="/bobook/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/bobook.webp?v=2215cf4f" width="450" height="675" alt=""></span></span>
+                    <div class="theme-head"><h2 class="theme-title" id="t-math" data-zh="数学">Mathematics</h2></div>
+                    <a class="book" href="/bobook/en/" data-zh-href="/bobook/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/bobook.webp?v=2215cf4f" width="450" height="675" data-zh-src="/books/covers/zh/bobook.webp?v=bce7ebf4" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Bayesian Optimization</h3>
-                            <p class="book-sub">From First Principles to Human Preferences</p>
-                            <p class="book-desc">Optimizing what you cannot write down, from probability to learning from human comparisons, and what a preference is.</p>
+                            <h3 class="book-title" data-zh="贝叶斯优化">Bayesian Optimization</h3>
+                            <p class="book-sub" data-zh="从基本原理&#8203;到人类偏好">From First Principles to Human Preferences</p>
+                            <p class="book-desc" data-zh="怎样优化写不出公式的东西：从概率讲到从人的比较中学习，以及偏好究竟是什么。">Optimizing what you cannot write down, from probability to learning from human comparisons, and what a preference is.</p>
                         </div>
                     </a>
-                    <a class="book" href="/axiom-of-choice/en/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/axiom-of-choice.webp?v=715f5ba0" width="450" height="675" alt=""></span></span>
+                    <a class="book" href="/axiom-of-choice/en/" data-zh-href="/axiom-of-choice/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/axiom-of-choice.webp?v=715f5ba0" width="450" height="675" data-zh-src="/books/covers/zh/axiom-of-choice.webp?v=59f45708" data-zh-height="675" alt=""></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">The Axiom of Choice</h3>
-                            <p class="book-sub">Equivalents, Consequences, and Independence</p>
-                            <p class="book-desc">Where the axiom of choice is at work in mathematics and where it is not: its equivalent forms and weaker relatives, the theorems and paradoxes that follow from it, and why the other axioms of set theory can neither prove nor refute it.</p>
+                            <h3 class="book-title" data-zh="选择公理">The Axiom of Choice</h3>
+                            <p class="book-sub" data-zh="等价命题、推论&#8203;与独立性">Equivalents, Consequences, and Independence</p>
+                            <p class="book-desc" data-zh="选择公理在数学的哪些地方起作用，哪些地方用不到：它的等价形式和较弱的形式，由它得出的定理与悖论，以及集合论的其他公理为什么既不能证明它，也不能否定它。">Where the axiom of choice is at work in mathematics and where it is not: its equivalent forms and weaker relatives, the theorems and paradoxes that follow from it, and why the other axioms of set theory can neither prove nor refute it.</p>
                         </div>
                     </a>
                 </section>
                 <section class="theme" aria-labelledby="t-systems">
-                    <div class="theme-head"><h2 class="theme-title" id="t-systems">Systems</h2></div>
-                    <a class="book" href="https://aaai.latere.ai/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/aaai.webp?v=7390a08d" width="450" height="635" alt="" loading="lazy"></span></span>
+                    <div class="theme-head"><h2 class="theme-title" id="t-systems" data-zh="系统">Systems</h2></div>
+                    <a class="book" href="https://aaai.latere.ai/en/" data-zh-href="https://aaai.latere.ai/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/aaai.webp?v=7390a08d" width="450" height="635" data-zh-src="/books/covers/zh/aaai.webp?v=ac5ccf2b" data-zh-height="635" alt="" loading="lazy"></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">AI as an Infrastructure</h3>
-                            <p class="book-sub">From Systems to Agents</p>
-                            <p class="book-desc">The history, design decisions, and foundations of building AI, from systems to agents.</p>
+                            <h3 class="book-title" data-zh="AI 基建">AI as an Infrastructure</h3>
+                            <p class="book-sub" data-zh="从系统到智能体">From Systems to Agents</p>
+                            <p class="book-desc" data-zh="构建 AI 的历史、设计与基石，从系统到智能体。">The history, design decisions, and foundations of building AI, from systems to agents.</p>
                         </div>
                     </a>
-                    <a class="book" href="https://golang.design/under-the-hood">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/under-the-hood.webp?v=baae50fd" width="450" height="591" alt="" loading="lazy"></span></span>
+                    <a class="book" href="https://golang.design/under-the-hood/en/" data-zh-href="https://golang.design/under-the-hood/?lang=zh-cn">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/under-the-hood.webp?v=baae50fd" width="450" height="591" data-zh-src="/books/covers/zh/under-the-hood.webp?v=497a1364" data-zh-height="589" alt="" loading="lazy"></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Go: Under the Hood</h3>
-                            <p class="book-desc">How the Go language and its runtime actually work, traced from source to machine.</p>
+                            <h3 class="book-title" data-zh="Go 语言原本">Go: Under the Hood</h3>
+                            <p class="book-desc" data-zh="Go 语言和它的运行时究竟怎样工作，从源码一直追到机器。">How the Go language and its runtime actually work, traced from source to machine.</p>
                         </div>
                     </a>
-                    <a class="book" href="/bazel-for-go/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/bazel-for-go.webp?v=5671246f" width="450" height="675" alt="" loading="lazy"></span></span>
+                    <a class="book" href="/bazel-for-go/" data-zh-href="/bazel-for-go/zh/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/bazel-for-go.webp?v=5671246f" width="450" height="675" data-zh-src="/books/covers/zh/bazel-for-go.webp?v=cde13330" data-zh-height="675" alt="" loading="lazy"></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Bazel for Go</h3>
-                            <p class="book-sub">What Scales and What Doesn't</p>
-                            <p class="book-desc">How the go command and Bazel are each designed, where each stops scaling as a Go codebase grows, and how to decide between the two.</p>
+                            <h3 class="book-title" data-zh="Bazel for Go">Bazel for Go</h3>
+                            <p class="book-sub" data-zh="哪些能&#8203;随规模扩展，哪些不能">What Scales and What Doesn't</p>
+                            <p class="book-desc" data-zh="go 命令和 Bazel 各自如何设计，Go 代码库变大时各自在何处不再随规模扩展，以及怎样在两者之间做决定。">How the go command and Bazel are each designed, where each stops scaling as a Go codebase grows, and how to decide between the two.</p>
                         </div>
                     </a>
-                    <a class="book" href="/modern-cpp/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/modern-cpp.webp?v=3ec55c3a" width="450" height="590" alt="" loading="lazy"></span></span>
+                    <a class="book" href="/modern-cpp/en/" data-zh-href="/modern-cpp/" data-lang-key="mcpp-lang">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/modern-cpp.webp?v=3ec55c3a" width="450" height="590" data-zh-src="/books/covers/zh/modern-cpp.webp?v=7c698f73" data-zh-height="590" alt="" loading="lazy"></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Modern C++ Tutorial</h3>
-                            <p class="book-sub">C++11 to C++26 On the Fly</p>
-                            <p class="book-desc">A fast, on-the-fly path through the modern C++ standards, from C++11 to C++26.</p>
+                            <h3 class="book-title" data-zh="现代 C++ 教程">Modern C++ Tutorial</h3>
+                            <p class="book-sub" data-zh="高速上手 C++11 到 C++26">C++11 to C++26 On the Fly</p>
+                            <p class="book-desc" data-zh="高速上手现代 C++ 特性，覆盖 C++11 到 C++26。">A fast, on-the-fly path through the modern C++ standards, from C++11 to C++26.</p>
                         </div>
                     </a>
                 </section>
                 <section class="theme" aria-labelledby="t-languages">
-                    <div class="theme-head"><h2 class="theme-title" id="t-languages">Languages</h2></div>
-                    <a class="book" href="/swedish-tutorial/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/swedish-tutorial.webp?v=7cd32ac6" width="450" height="675" alt="" loading="lazy"></span></span>
+                    <div class="theme-head"><h2 class="theme-title" id="t-languages" data-zh="语言">Languages</h2></div>
+                    <a class="book" href="/swedish-tutorial/" data-zh-href="/swedish-tutorial/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/swedish-tutorial.webp?v=7cd32ac6" width="450" height="675" data-zh-src="/books/covers/zh/swedish-tutorial.webp?v=2118a273" data-zh-height="675" alt="" loading="lazy"></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">Swedish Tutorial</h3>
-                            <p class="book-sub">From Zero to B1</p>
-                            <p class="book-desc">Swedish from the first sounds to B1: pronunciation, the grammar for reading and writing correct sentences, and a core vocabulary.</p>
+                            <h3 class="book-title" data-zh="瑞典语零基础教程">Swedish Tutorial</h3>
+                            <p class="book-sub" data-zh="从零到 B1">From Zero to B1</p>
+                            <p class="book-desc" data-zh="从最初的发音学到 B1：发音、读写正确句子所需的语法，以及核心词汇。">Swedish from the first sounds to B1: pronunciation, the grammar for reading and writing correct sentences, and a core vocabulary.</p>
                         </div>
                     </a>
-                    <a class="book" href="/german-tutorial/">
-                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/german-tutorial.webp?v=2c161fe2" width="450" height="675" alt="" loading="lazy"></span></span>
+                    <a class="book" href="/german-tutorial/" data-zh-href="/german-tutorial/">
+                        <span class="book-spot"><span class="book-jacket"><img class="book-cover" src="/books/covers/german-tutorial.webp?v=2c161fe2" width="450" height="675" data-zh-src="/books/covers/zh/german-tutorial.webp?v=b6eecc18" data-zh-height="675" alt="" loading="lazy"></span></span>
                         <div class="book-label">
-                            <h3 class="book-title">German Tutorial</h3>
-                            <p class="book-sub">From Zero to B2</p>
-                            <p class="book-desc">The German grammar for reading and writing correct sentences, from zero to B2, and how to take apart long words and long sentences.</p>
+                            <h3 class="book-title" data-zh="德语零基础教程">German Tutorial</h3>
+                            <p class="book-sub" data-zh="从零到 B2">From Zero to B2</p>
+                            <p class="book-desc" data-zh="读写正确句子所需的德语语法，从零到 B2，以及怎样拆解长词和长句。">The German grammar for reading and writing correct sentences, from zero to B2, and how to take apart long words and long sentences.</p>
                         </div>
                     </a>
                 </section>
@@ -481,9 +508,52 @@
         </main>
 
         <footer>
-            Copyright &copy; 2016&ndash;<script>document.write(new Date().getFullYear())</script> <a href="/">Changkun Ou</a>. All rights reserved.<span class="page-stat"> &middot; PV/UV <span id="urlstat-page-pv"></span>/<span id="urlstat-page-uv"></span></span>
+            Copyright &copy; 2016&ndash;<script>document.write(new Date().getFullYear())</script> <a href="/" data-zh="欧长坤">Changkun Ou</a><span data-zh="。保留所有权利。">. All rights reserved.</span><span class="page-stat"> &middot; PV/UV <span id="urlstat-page-pv"></span>/<span id="urlstat-page-uv"></span></span>
         </footer>
 
+        <script>
+            // The Chinese of the page. An element carries its Chinese text in
+            // data-zh, and the Chinese value of an attribute in
+            // data-zh-<attribute>; the English is what the page is written with.
+            (function() {
+                var root = document.documentElement, button = document.querySelector('.lang-toggle'), swaps = [];
+                document.querySelectorAll('*').forEach(function(el) {
+                    Array.prototype.forEach.call(el.attributes, function(a) {
+                        if (a.name === 'data-zh') swaps.push({ el: el, en: el.textContent, zh: a.value });
+                        else if (a.name.indexOf('data-zh-') === 0) {
+                            var name = a.name.slice(8);
+                            swaps.push({ el: el, name: name, en: el.getAttribute(name), zh: a.value });
+                        }
+                    });
+                });
+                function apply(lang) {
+                    swaps.forEach(function(s) {
+                        if (s.name) s.el.setAttribute(s.name, s[lang]);
+                        else s.el.textContent = s[lang];
+                    });
+                    button.textContent = lang === 'zh' ? 'EN' : '中文';
+                    button.lang = lang === 'zh' ? 'en' : 'zh-CN';
+                    button.setAttribute('aria-label', lang === 'zh' ? 'Switch to English' : '切换到中文');
+                    root.setAttribute('data-lang', lang);
+                    root.lang = lang === 'zh' ? 'zh-CN' : 'en';
+                }
+                if (root.getAttribute('data-lang') === 'zh') apply('zh');
+                // Two books send a reader to the edition of the browser's
+                // language unless one was chosen before; a click here chooses.
+                document.querySelectorAll('[data-lang-key]').forEach(function(a) {
+                    function choose() {
+                        try { localStorage.setItem(a.dataset.langKey, root.getAttribute('data-lang')); } catch (e) {}
+                    }
+                    a.addEventListener('click', choose);
+                    a.addEventListener('auxclick', choose);
+                });
+                button.addEventListener('click', function() {
+                    var next = root.getAttribute('data-lang') === 'zh' ? 'en' : 'zh';
+                    try { localStorage.setItem('lang', next); } catch (e) {}
+                    apply(next);
+                });
+            })();
+        </script>
         <script>
             (function() {
                 var toggle = document.querySelector('.theme-toggle');
