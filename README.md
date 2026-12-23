@@ -9,6 +9,8 @@ One Go binary serves changkun.de:
   page stands the books face-out on shelves, one shelf to a theme, each
   book with its cover; see [Covers](#covers). A button switches it between
   English and Chinese; see [Books in two languages](#books-in-two-languages).
+  A button under each book saves it on the reader's device; see
+  [Books without a connection](#books-without-a-connection).
 - `/<folder>/` serves each folder of `WWW_DIR`, such as the books and the
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
@@ -39,6 +41,7 @@ is made.
 | `main.go` | Signal handling, the HTTP server, request logging |
 | `site.go` | The embedded `static/` site and its file server |
 | `www.go` | The folders of `WWW_DIR` and the sites of `WWW_SITES` |
+| `internal/offline/` | What a reader saves of each book, listed and served |
 | `internal/ideas/` | Commits to the blog repository, and the pipeline that writes up an idea |
 | `internal/ideas/prompts/` | Model prompts, as Go text templates embedded in the binary |
 | `internal/research/` | The research page, rendered from a checkout of changkun/research |
@@ -68,7 +71,7 @@ or run `npx playwright-core install chromium-headless-shell` in
 `tools/covers/` once. Run it again when a book changes its cover. A book
 that joins the page goes into one of the themes (a `<section class="theme">`
 on the page, and into the homepage's Books group at the same place in the
-order) and into the list in `covers.mjs`. The homepage's CSS holds how many
+order), into the list in `covers.mjs`, and into `internal/offline/books.go`. The homepage's CSS holds how many
 rows its books take in two and in three columns; a test names the right
 numbers when they are off.
 
@@ -82,6 +85,44 @@ Chinese edition and cover. The page opens in the language of `?lang=en` or
 English or Chinese, else English. WeChat's browser gets Chinese. English links
 name the English edition explicitly, since some books' bare addresses open the
 Chinese one. A test fails when a book has no Chinese title, edition, or cover.
+
+## Books without a connection
+
+A button on the books page saves one edition of a book in the browser. The
+book then opens at its usual address without a connection, with its figures,
+films drawn on the page, recordings and search. A reader who is connected
+still reads the book as it is published, and one who saves nothing gets no
+service worker.
+
+| Part | What it does |
+|---|---|
+| `internal/offline/` | Lists the files of each edition, each with a hash of its content, at `/books/offline/`, and serves them by hash |
+| `static/books/offline.js` | The buttons. Fetches the files of a copy, checks each against its hash, and records the copy when all are in |
+| `static/offline-sw.js` | The service worker of each saved book's folder. Asks the network first, and answers from the copy when the network or the server fails, or brings nothing for five seconds |
+
+When a book is published again, nothing needs to be done: the server sees the
+new files, and the books page brings a reader's copy up to date the next time
+it opens with a connection, fetching the files that changed. Until all of
+them are in, the old copy stays.
+
+A copy leaves out what a page only offers to download: PDFs, EPUBs, archives,
+and the films as videos. `internal/offline/books.go` names each edition, where
+it opens, and what in the book's folder belongs to another edition only. A
+book that joins the books page needs its editions there; a test fails without
+them. After a change to `offline.js`, set the `?v=` in the page to what the
+test asks for.
+
+The files are served with `no-transform`, since Cloudflare otherwise rewrites
+e-mail addresses in pages, and their hashes would not match.
+
+Safari may delete what a site stored after seven days of use without a visit
+to it, so the page tells a reader there to add it to the home screen, where
+this does not apply; `static/books/manifest.json` makes it an app there, with
+copies of its own.
+
+To take the feature back, remove the script from the page and serve an
+`offline-sw.js` that unregisters itself: browsers fetch the worker again when
+a reader opens a saved book with a connection.
 
 ## Folders
 
