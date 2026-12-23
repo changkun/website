@@ -42,6 +42,7 @@ var editions = concat(
 	sideBySide("agent-eval"),
 	sideBySide("alignbook"),
 	sideBySide("consensus-theories"),
+	sideBySide("limits-of-structure"),
 	sideBySide("public-relations"),
 	sideBySide("scalable-oversight"),
 	sideBySide("unverifiable-world"),
