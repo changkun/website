@@ -78,9 +78,10 @@ The books page is written in English, and each element carries its Chinese in
 `data-zh`; `data-zh-href`, `data-zh-src`, and `data-zh-height` hold a book's
 Chinese edition and cover. The page opens in the language of `?lang=en` or
 `?lang=zh`, else the last choice made here or on the blog (both keep it in
-`localStorage` as `lang`), else the browser's. English links name the English
-edition explicitly, since some books' bare addresses open the Chinese one. A
-test fails when a book has no Chinese title, edition, or cover.
+`localStorage` as `lang`), else the first of the browser's languages that is
+English or Chinese, else English. WeChat's browser gets Chinese. English links
+name the English edition explicitly, since some books' bare addresses open the
+Chinese one. A test fails when a book has no Chinese title, edition, or cover.
 
 ## Folders
 
