@@ -51,10 +51,12 @@
     } catch (e) {}
     var dark = pref ? pref === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    // The first of the browser's languages that is English or Chinese.
+    // assets/lang.js decides the same way.
     function detectZh() {
       if (/MicroMessenger/i.test(navigator.userAgent)) return true;
       var langs = navigator.languages || [navigator.language || navigator.userLanguage || ''];
-      for (var i = 0; i < langs.length; i++) { if (langs[i].indexOf('zh') === 0) return true; }
+      for (var i = 0; i < langs.length; i++) { if (/^(zh|en)\b/i.test(langs[i])) return /^zh/i.test(langs[i]); }
       return false;
     }
     var qp = new URLSearchParams(window.location.search).get('lang');

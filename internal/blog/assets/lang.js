@@ -1,9 +1,11 @@
 (function() {
   var STORAGE_KEY = 'lang';
+  // The first of the browser's languages that is English or Chinese.
+  // templates/base.html decides the same way.
   function defaultLang() {
     if (/MicroMessenger/i.test(navigator.userAgent)) return 'zh';
     var langs = navigator.languages || [navigator.language || navigator.userLanguage || ''];
-    for (var i = 0; i < langs.length; i++) { if (langs[i].indexOf('zh') === 0) return 'zh'; }
+    for (var i = 0; i < langs.length; i++) { if (/^(zh|en)\b/i.test(langs[i])) return /^zh/i.test(langs[i]) ? 'zh' : 'en'; }
     return 'en';
   }
 
