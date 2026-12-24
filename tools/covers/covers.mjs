@@ -54,6 +54,7 @@ const books = [
   { name: 'under-the-hood', url: 'https://golang.design/under-the-hood/en/', zh: 'https://golang.design/under-the-hood/?lang=zh-cn', sel: 'img[src*="cover"]' },
   { name: 'bazel-for-go', url: drawn, zh: drawnZh, sel: '#bazel-for-go' },
   { name: 'modern-cpp', url: 'https://changkun.de/modern-cpp/en/', zh: 'https://changkun.de/modern-cpp/', key: 'mcpp-lang', sel: '.hero-cover img' },
+  { name: 'running-a-business', url: 'https://changkun.de/running-a-business/en/', zh: 'https://changkun.de/running-a-business/zh/', sel: '.book-cover' },
   { name: 'swedish-tutorial', url: drawn, zh: drawnZh, sel: '#swedish-tutorial' },
   { name: 'german-tutorial', url: drawn, zh: drawnZh, sel: '#german-tutorial' },
 ];

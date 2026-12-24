@@ -43,6 +43,7 @@ var editions = concat(
 	sideBySide("alignbook"),
 	sideBySide("consensus-theories"),
 	sideBySide("public-relations"),
+	sideBySide("running-a-business"),
 	sideBySide("scalable-oversight"),
 	sideBySide("structural-limits"),
 	sideBySide("unverifiable-world"),
