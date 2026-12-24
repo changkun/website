@@ -49,7 +49,7 @@ const books = [
   { name: 'agent-eval', url: 'https://changkun.de/agent-eval/en/', zh: 'https://changkun.de/agent-eval/zh/', sel: '.book-cover' },
   { name: 'bobook', url: 'https://changkun.de/bobook/en/', zh: 'https://changkun.de/bobook/zh/', sel: '.book-cover' },
   { name: 'axiom-of-choice', url: 'https://changkun.de/axiom-of-choice/en/', zh: 'https://changkun.de/axiom-of-choice/', sel: '.book-cover' },
-  { name: 'limits-of-structure', url: 'https://changkun.de/limits-of-structure/en/', zh: 'https://changkun.de/limits-of-structure/zh/', sel: '.book-cover' },
+  { name: 'structural-limits', url: 'https://changkun.de/structural-limits/en/', zh: 'https://changkun.de/structural-limits/zh/', sel: '.book-cover' },
   { name: 'aaai', url: 'https://aaai.latere.ai/en/', zh: 'https://aaai.latere.ai/zh/', sel: '.cv-front', css: flat },
   { name: 'under-the-hood', url: 'https://golang.design/under-the-hood/en/', zh: 'https://golang.design/under-the-hood/?lang=zh-cn', sel: 'img[src*="cover"]' },
   { name: 'bazel-for-go', url: drawn, zh: drawnZh, sel: '#bazel-for-go' },

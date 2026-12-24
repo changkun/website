@@ -42,9 +42,9 @@ var editions = concat(
 	sideBySide("agent-eval"),
 	sideBySide("alignbook"),
 	sideBySide("consensus-theories"),
-	sideBySide("limits-of-structure"),
 	sideBySide("public-relations"),
 	sideBySide("scalable-oversight"),
+	sideBySide("structural-limits"),
 	sideBySide("unverifiable-world"),
 	[]edition{
 		{folder: "bobook", lang: "en", start: "en/", skip: []string{"zh/", "*.html"}},
