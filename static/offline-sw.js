@@ -4,8 +4,10 @@
 
 // Answers a saved book when the network does not. The books page
 // (books/offline.js) saves the copies and registers this worker for the
-// folder of each saved book, and for itself; a reader who saves nothing has
-// no worker.
+// folder of each saved book, for itself, and for the whole site; a reader who
+// saves nothing has no worker. The browser hands an address to the worker of
+// the longest folder it is in, so the one of the whole site has the homepage,
+// and what no saved book has.
 //
 // The network goes first: a reader who is connected reads the book as it is
 // published. A page is answered from the copy when the network fails, when
@@ -23,6 +25,10 @@ const reading = new Map();
 
 const scope = new URL(self.registration.scope).pathname;
 
+// The addresses a reader types for the saved books that are in no book's
+// folder: the homepage, and the books page without its slash.
+const DOORS = ['/', '/books'];
+
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
@@ -38,7 +44,12 @@ self.addEventListener('fetch', (e) => {
         return;
     }
     if (!url.pathname.startsWith(scope) || url.pathname.startsWith('/books/offline/')) return;
-    e.respondWith(e.request.mode === 'navigate' ? page(e, url) : file(e, url));
+    const opens = e.request.mode === 'navigate';
+    // The blog, the library, and the rest of the site are none of this
+    // worker's business while there is a connection. Without one, they get
+    // the page that lists what is saved.
+    if (scope === '/' && navigator.onLine && !(opens ? DOORS.includes(url.pathname) : reading.has(e.clientId))) return;
+    e.respondWith(opens ? page(e, url) : file(e, url));
 });
 
 async function page(e, url) {
@@ -50,8 +61,33 @@ async function page(e, url) {
         if (e.resultingClientId) reading.set(e.resultingClientId, found.record.id);
         return found.response;
     }
+    // The server sends a folder without its slash on to the folder.
+    if ((await records()).some((r) => r.scope === url.pathname + '/')) return Response.redirect(url.pathname + '/' + url.search);
     const { response } = first ?? await answer;
-    return response ?? notSaved(url);
+    if (response) return response;
+    const start = await elsewhere(e.request, url);
+    return start ? Response.redirect(start) : notSaved(url);
+}
+
+// elsewhere returns where a reader who asked for url finds what they are
+// after on the device, or undefined. A link to a book, such as the
+// homepage's, names one edition or none, and leads to the one that is saved.
+// A reader who comes from the book itself, or from the books page, which
+// tells the editions apart, has asked for the one that is not here, and is
+// told so.
+async function elsewhere(request, url) {
+    if (scope === '/' || !/^((en|zh)(\/|$))?(index\.html)?$/.test(url.pathname.slice(scope.length))) return undefined;
+    const from = request.referrer && new URL(request.referrer);
+    if (from && from.origin === url.origin && [scope, '/books/'].some((p) => from.pathname.startsWith(p))) return undefined;
+    const own = (await records()).filter((r) => r.scope === scope);
+    const start = (own.find((r) => r.lang === browserLang()) ?? own[0])?.start;
+    return start === url.pathname ? undefined : start;
+}
+
+// browserLang is the first of the browser's languages that the site has.
+function browserLang() {
+    const first = navigator.languages.find((l) => /^(zh|en)\b/i.test(l)) ?? 'en';
+    return first.slice(0, 2).toLowerCase();
 }
 
 async function file(e, url) {
@@ -71,20 +107,21 @@ async function file(e, url) {
     }
 }
 
-// records are the copies saved of this worker's book.
+// records are the copies on the device.
 async function records() {
     if (!await caches.has(RECORDS)) return [];
     const cache = await caches.open(RECORDS);
     const all = await Promise.all((await cache.keys()).map(async (key) => (await cache.match(key))?.json()));
-    return all.filter((r) => r && r.scope === scope);
+    return all.filter(Boolean);
 }
 
-// find looks for url in the copies: in the one named id first, then in the
-// one whose book the page at from belongs to.
+// find looks for url in the copies of this worker's folder: in the one named
+// id first, then in the one whose book the page at from belongs to.
 async function find(url, id, from = '') {
     const near = (r) => (r.id === id ? 2 : from.startsWith(r.start) ? 1 + r.start.length / 1000 : 0);
     const path = url.pathname.replace(/\/index\.html$/, '/');
-    for (const record of (await records()).sort((a, b) => near(b) - near(a))) {
+    const own = (await records()).filter((r) => r.scope === scope);
+    for (const record of own.sort((a, b) => near(b) - near(a))) {
         const cache = await caches.open(record.cache);
         const response = await cache.match(path);
         if (response) return { record, response };
@@ -120,11 +157,15 @@ async function ranged(request, response) {
 }
 
 // notSaved is the page for an address that no copy has, such as the other
-// language of a book saved in one.
+// language of a book saved in one, or the blog. It lists what is saved of
+// the book, and outside of a book every book that is.
 async function notSaved(url) {
-    const saved = (await records()).filter((r) => r.id !== 'books');
+    const books = (await records()).filter((r) => r.scope !== '/' && r.scope !== '/books/');
+    const own = books.filter((r) => r.scope === scope);
+    const saved = own.length > 0 ? own : books;
     const links = saved.map((r) => `<li><a href="${r.start}">${escape(r.title || r.start)}</a></li>`).join('');
-    const zh = /\/zh(-cn)?\//.test(url.pathname) || (saved.length > 0 && saved.every((r) => r.lang === 'zh'));
+    const langs = new Set(saved.map((r) => r.lang));
+    const zh = /\/zh(-cn)?\//.test(url.pathname) || (langs.size === 1 ? langs.has('zh') : browserLang() === 'zh');
     const t = zh
         ? { lang: 'zh-CN', title: '这一页没有保存在本机', text: '现在连不上网络，而这一页不在已保存的内容里。', open: '已保存的：', books: '全部著作', again: '重试' }
         : { lang: 'en', title: 'This page is not saved on this device', text: 'There is no connection, and this page is not part of what you saved.', open: 'Saved:', books: 'All books', again: 'Try again' };

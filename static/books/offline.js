@@ -6,7 +6,8 @@
 // connection. What a copy holds is the server's to say (internal/offline);
 // this fetches its files, keeps them in a cache of the browser, and
 // registers /offline-sw.js for the book's folder, which answers from the
-// copy when the network does not.
+// copy when the network does not. This page and the homepage are saved with
+// the first book, so that a reader without a connection finds the way to it.
 //
 // A copy is of one edition. Its cache carries the digest of its content in
 // the name, and a record says which cache is the book's: the record is
@@ -17,7 +18,7 @@
 const PREFIX = '/books/offline/';
 const RECORDS = 'offline-books'; // as in /offline-sw.js
 const WORKER = '/offline-sw.js';
-const SHELF = 'books'; // the copy of this page
+const WAY = ['books', 'home']; // the copies of this page and of the homepage
 const AT_ONCE = 16;
 
 const root = document.documentElement;
@@ -269,7 +270,7 @@ function note() {
     const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     let told = false;
     try { told = localStorage.getItem(TOLD) === 'yes'; } catch { /* asked not to store */ }
-    tip.hidden = !safari || installed || told || Array.from(records.keys()).every((id) => id === SHELF);
+    tip.hidden = !safari || installed || told || Array.from(records.keys()).every((id) => WAY.includes(id));
     const place = navigator.maxTouchPoints > 0;
     tip.querySelector('p').textContent = lang() === 'zh'
         ? `如果一周没有打开这个网站，Safari 可能会删除已保存的书。想长期保留，请把这一页添加到${place ? '主屏幕' : '程序坞'}，再从那里打开并保存。`
@@ -292,7 +293,7 @@ async function save(copy, about, update = false) {
     try {
         const record = await download(copy.id, about, stop.signal, (share) => { work.share = share; paintSoon(); });
         records.set(copy.id, record);
-        if (copy.id !== SHELF) navigator.storage?.persist?.().catch(() => {});
+        if (!WAY.includes(copy.id)) navigator.storage?.persist?.().catch(() => {});
     } catch (error) {
         if (!stop.signal.aborted) console.error('offline:', error);
         if (stop.signal.aborted || update) return;
@@ -313,20 +314,22 @@ async function cutShort() {
         if (kind !== RECORDS || !id || records.get(id)?.cache === name) continue;
         const copy = byID.get(id);
         if (copy?.digest !== digest) await caches.delete(name);
-        else if (!records.has(id) && id !== SHELF) troubles.set(id, (await (await caches.open(name)).keys()).length / copy.count);
+        else if (!records.has(id) && !WAY.includes(id)) troubles.set(id, (await (await caches.open(name)).keys()).length / copy.count);
     }
 }
 
-// This page is saved with the first book and goes with the last.
-async function keepShelf() {
-    const shelf = copies.get('/books/');
-    const books = Array.from(records.keys()).filter((id) => id !== SHELF);
-    if (books.length === 0) {
-        if (!records.has(SHELF)) return;
-        records.delete(SHELF);
-        await forget(SHELF, '/books/');
-    } else if (shelf && records.get(SHELF)?.digest !== shelf.digest) {
-        await save(shelf, {}, true);
+// The way to the books is saved with the first of them and goes with the last.
+async function keepWay() {
+    const none = Array.from(records.keys()).every((id) => WAY.includes(id));
+    for (const id of WAY) {
+        const record = records.get(id);
+        const copy = Array.from(copies.values()).find((c) => c.id === id);
+        if (none && record) {
+            records.delete(id);
+            await forget(id, record.scope);
+        } else if (!none && copy && record?.digest !== copy.digest) {
+            await save(copy, {}, true);
+        }
     }
 }
 
@@ -338,6 +341,9 @@ document.querySelector('.shelves').addEventListener('click', async (e) => {
     const copy = copies.get(a.getAttribute('href'));
     switch (button.dataset.do) {
     case 'save':
+        // Saving an edition chooses it, as opening it from here does. The
+        // book would otherwise send a reader on to the browser's language.
+        if (a.dataset.langKey) try { localStorage.setItem(a.dataset.langKey, lang()); } catch { /* asked not to store */ }
         await save(copy, { title: titleOf(a), lang: lang() });
         break;
     case 'stop':
@@ -356,7 +362,7 @@ document.querySelector('.shelves').addEventListener('click', async (e) => {
         await forget(id, scope);
     }
     }
-    await keepShelf();
+    await keepWay();
     paint();
 });
 
@@ -372,16 +378,19 @@ async function start() {
         console.info('offline:', error);
     }
     if (!reached) return;
+    // The browser looks for a new worker of a book when the book is opened,
+    // and a reader may next do that without a connection.
+    for (const reg of await navigator.serviceWorker.getRegistrations()) reg.update().catch(() => {});
     await cutShort();
     paint();
     // One book at a time: an update is not what the reader is waiting for.
     for (const c of copies.values()) {
         const record = records.get(c.id);
-        if (c.id !== SHELF && record && record.digest !== c.digest) {
+        if (!WAY.includes(c.id) && record && record.digest !== c.digest) {
             await save(c, { title: record.title, lang: record.lang }, true);
         }
     }
-    await keepShelf();
+    await keepWay();
 }
 
 new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ['data-lang'] });
