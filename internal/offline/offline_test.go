@@ -44,11 +44,14 @@ func write(t *testing.T, dir, name, body string) {
 	}
 }
 
-// site is the part of the embedded site that is saved with a book.
+// site is the part of the embedded site that is saved with a book, and a
+// page that is not.
 var site = fstest.MapFS{
 	"books/index.html":    {Data: []byte("the shelf")},
 	"books/covers/a.webp": {Data: []byte("cover")},
 	"index.html":          {Data: []byte("home")},
+	"logo.png":            {Data: []byte("portrait")},
+	"404.html":            {Data: []byte("not found")},
 }
 
 // newHandler is Handler without its reading ahead, and looks at the folders
@@ -127,6 +130,7 @@ func TestCopies(t *testing.T) {
 		"bobook.zh":             "en/images/a.jpg zh/",
 		"german-tutorial":       " assets/audio/1.mp3",
 		"books":                 " covers/a.webp",
+		"home":                  " logo.png",
 	} {
 		c := byID(t, all, id)
 		if got := paths(c); got != want {
@@ -139,8 +143,8 @@ func TestCopies(t *testing.T) {
 			t.Errorf("%s opens at %s, outside of %s", id, c.Start, c.Scope)
 		}
 	}
-	if len(all) != 10 {
-		t.Errorf("got %d copies, want 10", len(all))
+	if len(all) != 11 {
+		t.Errorf("got %d copies, want 11", len(all))
 	}
 }
 
@@ -256,6 +260,18 @@ func TestServe(t *testing.T) {
 	}
 	if got := get(t, h, Prefix+"file/"+c.Files[0].Hash+"/minterp/").Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Errorf("a page has Content-Type %q", got)
+	}
+
+	// The homepage's path is a slash and nothing more.
+	home := byID(t, index.Copies, "home")
+	if err := json.Unmarshal(get(t, h, Prefix+"home.json").Body.Bytes(), &home); err != nil {
+		t.Fatal(err)
+	}
+	if home.Start != "/" || home.Files[0].Path != "/" {
+		t.Fatalf("the homepage opens at %q and is at %q, want / for both", home.Start, home.Files[0].Path)
+	}
+	if w := get(t, h, Prefix+"file/"+home.Files[0].Hash+"/"); w.Code != http.StatusOK || w.Body.String() != "home" {
+		t.Errorf("the homepage: got status %d with %q", w.Code, w.Body)
 	}
 
 	for _, path := range []string{

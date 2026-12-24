@@ -9,9 +9,16 @@ import (
 	"strings"
 )
 
-// Shelf is the ID of the copy of the books page itself, kept with the first
-// book a reader saves, so that the page opens without a connection too.
-const Shelf = "books"
+// way are the copies kept with the first book a reader saves: the books page
+// and the homepage, so that a reader without a connection finds the book from
+// where they usually come in. Their files are the embedded site's.
+var way = []struct {
+	id, scope string
+	files     []string // files and folders of the site
+}{
+	{id: "books", scope: "/books/", files: []string{"books"}},
+	{id: "home", scope: "/", files: []string{"index.html", "logo.png"}},
+}
 
 // edition is what a reader saves with one button: one book in one language,
 // or in all its languages when it has a single edition.

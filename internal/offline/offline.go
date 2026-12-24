@@ -68,8 +68,8 @@ type Copy struct {
 }
 
 // Handler serves the copies of the books in the folders of dir, and of the
-// books page in site, the embedded site. An empty dir has no books, and
-// the index is then empty.
+// books page and the homepage in site, the embedded site. An empty dir has
+// no books, and the index is then empty.
 func Handler(dir string, site fs.FS, l *log.Logger) http.Handler {
 	h := &handler{site: site, log: l, sums: map[string]sum{}}
 	if dir != "" {
@@ -152,12 +152,18 @@ func (h *handler) copies() []Copy {
 		}
 	}
 	if len(all) > 0 {
-		files, err := h.read(h.site, Shelf)
-		if err != nil {
-			h.log.Printf("offline: the books page: %v", err)
+		for _, p := range way {
+			c := Copy{ID: p.id, Scope: p.scope, Start: p.scope}
+			for _, root := range p.files {
+				files, err := h.read(h.site, root)
+				if err != nil {
+					h.log.Printf("offline: %s: %v", root, err)
+				}
+				c.Files = append(c.Files, files...)
+			}
+			sortFiles(c.Files)
+			all = append(all, c.sealed())
 		}
-		c := Copy{ID: Shelf, Scope: "/books/", Start: "/books/", Files: files}
-		all = append(all, c.sealed())
 	}
 	h.all, h.at = all, time.Now()
 	return all
@@ -217,8 +223,12 @@ func (h *handler) read(fsys fs.FS, root string) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(files, func(a, b File) int { return cmp.Compare(a.Path, b.Path) })
+	sortFiles(files)
 	return files, nil
+}
+
+func sortFiles(files []File) {
+	slices.SortFunc(files, func(a, b File) int { return cmp.Compare(a.Path, b.Path) })
 }
 
 // address is the path a file is served at: the file server sends a reader
