@@ -94,11 +94,18 @@ films drawn on the page, recordings and search. A reader who is connected
 still reads the book as it is published, and one who saves nothing gets no
 service worker.
 
+The homepage and the books page are saved with the first book and go with the
+last, so `changkun.de` and `changkun.de/books` open without a connection too
+and lead to it. A link to a book that names the edition which is not saved, or
+none, opens the one that is. On a device that is offline, any other address of
+the site shows a page that lists the saved books. While the device is on a
+network, the worker leaves the rest of the site alone.
+
 | Part | What it does |
 |---|---|
 | `internal/offline/` | Lists the files of each edition, each with a hash of its content, at `/books/offline/`, and serves them by hash |
 | `static/books/offline.js` | The buttons. Fetches the files of a copy, checks each against its hash, and records the copy when all are in |
-| `static/offline-sw.js` | The service worker of each saved book's folder. Asks the network first, and answers from the copy when the network or the server fails, or brings nothing for five seconds |
+| `static/offline-sw.js` | The service worker, registered for each saved book's folder, for `/books/`, and for `/`. Asks the network first, and answers from the copy when the network or the server fails, or brings nothing for five seconds |
 
 When a book is published again, nothing needs to be done: the server sees the
 new files, and the books page brings a reader's copy up to date the next time
@@ -122,7 +129,7 @@ copies of its own.
 
 To take the feature back, remove the script from the page and serve an
 `offline-sw.js` that unregisters itself: browsers fetch the worker again when
-a reader opens a saved book with a connection.
+a reader opens a saved book, or any page of the site, with a connection.
 
 ## Folders
 
