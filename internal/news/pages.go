@@ -9,7 +9,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"embed"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -152,6 +151,8 @@ type view struct {
 	Loc    *time.Location
 	Marks  map[string]mark
 	Lists  string // the newest lists; the page is stale when they change
+	Public bool   // for someone who is not logged in
+	Here   string // Public: the page's address, to come back to after the login
 }
 
 // Day writes a date, in the settings' time zone.
@@ -186,16 +187,27 @@ func (s *Service) routes() http.Handler {
 			}
 		})
 	}
-	own("GET /news/{$}", s.latest(false))
-	own("GET /news/week", s.latest(true))
-	own("GET /news/e/{id}", s.showEdition)
+	// Anyone may read the lists. Whoever is not the owner gets another
+	// handler, not the owner's with parts of it left out.
+	both := func(pattern string, owner, public http.HandlerFunc) {
+		m.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			if s.owner.Is(r) {
+				owner(w, r)
+			} else {
+				public(w, r)
+			}
+		})
+	}
+	both("GET /news/{$}", s.latest(false), s.publicLatest(false))
+	both("GET /news/week", s.latest(true), s.publicLatest(true))
+	both("GET /news/e/{id}", s.showEdition, s.publicEdition)
+	both("GET /news/past", s.past, s.publicPast)
+	both("GET /news/thumb/{id}", s.thumb, s.publicThumb)
+	both("GET /news/status", s.status, s.publicStatus)
 	own("GET /news/e/{id}/left-out", s.leftOut)
 	own("POST /news/e/{id}/again", s.again)
-	own("GET /news/past", s.past)
 	own("GET /news/saved", s.savedItems)
 	own("POST /news/mark/{id}", s.markItem)
-	own("GET /news/thumb/{id}", s.thumb)
-	own("GET /news/status", s.status)
 	own("GET /news/sources", s.sources)
 	own("POST /news/sources", s.addSource)
 	own("GET /news/sources/find", s.findSources)
@@ -238,6 +250,12 @@ func (s *Service) render(w http.ResponseWriter, status int, name string, v view)
 		v.Marks[id] = *m
 	}
 	s.mu.Unlock()
+	s.write(w, status, name, v)
+}
+
+// write answers with a page. No cache may keep it: at the same address the
+// owner and others see different pages.
+func (s *Service) write(w http.ResponseWriter, status int, name string, v view) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Cache-Control", "private, no-store")
@@ -271,15 +289,19 @@ func (s *Service) latest(weekly bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ids := s.editions(weekly)
 		if len(ids) == 0 {
-			title, tab := "Today", "today"
-			if weekly {
-				title, tab = "This week", "week"
-			}
-			s.render(w, http.StatusOK, "message", view{Title: title, Tab: tab, Data: "The first list is not made yet. It takes a few minutes: the sources are read, then the items are rated."})
+			s.render(w, http.StatusOK, "message", noListYet(weekly))
 			return
 		}
 		s.writeEdition(w, ids[0])
 	}
+}
+
+func noListYet(weekly bool) view {
+	v := view{Title: "Today", Tab: "today", Data: "The first list is not made yet. It takes a few minutes: the sources are read, then the items are rated."}
+	if weekly {
+		v.Title, v.Tab = "This week", "week"
+	}
+	return v
 }
 
 func (s *Service) showEdition(w http.ResponseWriter, r *http.Request) {
@@ -292,9 +314,16 @@ func (s *Service) writeEdition(w http.ResponseWriter, id string) {
 		s.message(w, http.StatusNotFound, "Not found", "There is no list of this date.")
 		return
 	}
-	p := editionPage{edition: e, Kinds: map[string]int{}}
+	p, v := s.pageOf(e)
+	p.Stale = p.Newest && e.Config != hash(string(s.current().encode()))
+	s.render(w, http.StatusOK, "edition", v)
+}
+
+// pageOf returns the page of an edition and the view that has it.
+func (s *Service) pageOf(e *edition) (*editionPage, view) {
+	p := &editionPage{edition: e, Kinds: map[string]int{}}
 	ids := s.editions(e.Weekly)
-	i := slices.Index(ids, id)
+	i := slices.Index(ids, e.ID)
 	if i > 0 {
 		p.Next = ids[i-1]
 	}
@@ -302,17 +331,16 @@ func (s *Service) writeEdition(w http.ResponseWriter, id string) {
 		p.Prev = ids[i+1]
 	}
 	p.Newest = i == 0
-	p.Stale = p.Newest && e.Config != hash(string(s.current().encode()))
 	for _, x := range e.Items {
 		p.Kinds[x.Item.Media.Kind]++
 	}
 	v := view{Title: "Today", Tab: "today", Data: p}
 	if e.Weekly {
-		v.Title, v.Tab = "Week "+strings.TrimLeft(id[6:], "0"), "week"
+		v.Title, v.Tab = "Week "+strings.TrimLeft(e.ID[6:], "0"), "week"
 	} else if !p.Newest {
-		v.Title = id
+		v.Title = e.ID
 	}
-	s.render(w, http.StatusOK, "edition", v)
+	return p, v
 }
 
 func (s *Service) leftOut(w http.ResponseWriter, r *http.Request) {
@@ -348,16 +376,18 @@ func (s *Service) again(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) past(w http.ResponseWriter, r *http.Request) {
-	s.render(w, http.StatusOK, "past", view{Title: "Past lists", Data: map[string][]string{"Days": s.editions(false), "Weeks": s.editions(true)}})
+	s.render(w, http.StatusOK, "past", s.pastView())
+}
+
+func (s *Service) pastView() view {
+	return view{Title: "Past lists", Tab: "past", Data: map[string][]string{"Days": s.editions(false), "Weeks": s.editions(true)}}
 }
 
 func (s *Service) status(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	doing, lists := s.doing, s.newest()
 	s.mu.Unlock()
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "private, no-store")
-	json.NewEncoder(w).Encode(map[string]string{"doing": doing, "lists": lists})
+	writeStatus(w, doing, lists)
 }
 
 // newest names the newest daily and weekly list, and when their files were
@@ -539,7 +569,7 @@ func (s *Service) findSources(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) addSource(w http.ResponseWriter, r *http.Request) {
-	src := &Source{Name: cut(strings.TrimSpace(r.FormValue("name")), 80), URL: r.FormValue("url"), Kind: r.FormValue("kind"), Site: absolute(nil, r.FormValue("site")), Trust: number(r.FormValue("trust"), defaultTrust)}
+	src := &Source{Name: cut(strings.TrimSpace(r.FormValue("name")), 80), URL: r.FormValue("url"), Kind: r.FormValue("kind"), Site: absolute(nil, r.FormValue("site")), Trust: number(r.FormValue("trust"), defaultTrust), Private: r.FormValue("private") != ""}
 	if readers[src.Kind] == nil || !strings.HasPrefix(src.URL, hubScheme+"/") && absolute(nil, src.URL) == "" {
 		s.message(w, http.StatusBadRequest, "Not added", "This is not a source that can be read.")
 		return
@@ -626,6 +656,7 @@ func (s *Service) editSource(w http.ResponseWriter, r *http.Request) {
 		}
 		if r.Form.Has("edit") { // the box is not sent when it is empty
 			src.Always = r.Form.Has("always")
+			src.Private = r.Form.Has("private")
 		}
 		switch do {
 		case "off":

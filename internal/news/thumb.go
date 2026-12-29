@@ -42,8 +42,7 @@ func (s *Service) thumb(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name := s.path("thumbs/" + id + ".jpg")
-	if _, err := os.Stat(name); err != nil {
+	if _, err := os.Stat(s.thumbPath(id)); err != nil {
 		addr := s.pictureOf(id)
 		if addr == "" || s.fetchThumb(r.Context(), id, addr) != nil {
 			w.Header().Set("Cache-Control", "private, max-age=600")
@@ -51,9 +50,15 @@ func (s *Service) thumb(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.serveThumb(w, r, id)
+}
+
+func (s *Service) thumbPath(id string) string { return s.path("thumbs/" + id + ".jpg") }
+
+func (s *Service) serveThumb(w http.ResponseWriter, r *http.Request, id string) {
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=604800")
-	http.ServeFile(w, r, name)
+	http.ServeFile(w, r, s.thumbPath(id))
 }
 
 // pictureOf returns the address of the picture of an item in the pool or
@@ -80,7 +85,7 @@ func (s *Service) fetchThumbs(ctx context.Context, list []*scored) {
 		if x.Item.Media.Image == "" {
 			continue
 		}
-		if _, err := os.Stat(s.path("thumbs/" + x.Item.ID + ".jpg")); err == nil {
+		if _, err := os.Stat(s.thumbPath(x.Item.ID)); err == nil {
 			continue
 		}
 		wg.Go(func() { s.fetchThumb(ctx, x.Item.ID, x.Item.Media.Image) })
@@ -117,7 +122,7 @@ func (s *Service) fetchThumb(ctx context.Context, id, addr string) error {
 		}
 	}
 	if err == nil {
-		err = atomicfile.Write(s.path("thumbs/"+id+".jpg"), small, 0o600)
+		err = atomicfile.Write(s.thumbPath(id), small, 0o600)
 	}
 	if err != nil && ctx.Err() == nil {
 		s.mu.Lock()

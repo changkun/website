@@ -12,6 +12,7 @@
       <div class="top">
         <label class="grow"><span class="muted">{{.How}}</span><input name="name" value="{{.Name}}" maxlength="80" aria-label="Name"></label>
         <label class="trust">Trust <input type="range" name="trust" min="0" max="1" step="0.1" value="{{num .Trust}}"><output>{{num .Trust}}</output></label>
+        <label class="check" title="Its items are shown only when you are logged in"><input type="checkbox" name="private"> Private</label>
         {{if index $have .ID}}<span class="muted">In your list</span>{{else}}<button class="{{if not $i}}primary{{end}}">Add</button>{{end}}
       </div>
     </form>

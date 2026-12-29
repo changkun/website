@@ -98,6 +98,7 @@ type Source struct {
 	HalfLife int     `yaml:"half_life,omitempty"` // days until an item counts half; 0 goes by how often the source posts
 	Always   bool    `yaml:"always,omitempty"`    // every post is wanted, whatever its topic
 	Off      bool    `yaml:"off,omitempty"`
+	Private  bool    `yaml:"private,omitempty"` // its items are shown to the owner only
 }
 
 const defaultTrust = 0.7

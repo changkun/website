@@ -3,7 +3,9 @@
 // license that can be found in the LICENSE file.
 
 // Package news serves the owner's own news at /news/: a finite list a day
-// and one a week, each with a summary, from sources the owner chose.
+// and one a week, each with a summary, from sources the owner chose. Anyone
+// may read the lists, without the items of sources that the owner made
+// private; everything else is the owner's.
 //
 // It is there to read without a platform deciding what is seen. Sources are
 // read by date or by author, never by a site's own ranking. The score is
@@ -67,6 +69,10 @@ type Service struct {
 	noPic  map[string]bool   // items whose picture cannot be shown
 	disk   map[string]string // files that could not be written, and why
 	stuck  time.Time         // until when no edition is made, as the last one could not be written
+
+	shownMu sync.Mutex // guards the two below
+	shown   map[string]shown
+	shownBy *Config // the settings that shown was made with
 
 	pictures chan struct{} // a place for each picture being fetched
 	decode   sync.Mutex    // held while a picture is decoded, which takes memory

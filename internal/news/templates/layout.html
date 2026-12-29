@@ -26,10 +26,12 @@
   <nav aria-label="News">
     <a href="/news/"{{if eq .Tab "today"}} aria-current="page"{{end}}>Today</a>
     <a href="/news/week"{{if eq .Tab "week"}} aria-current="page"{{end}}>Week</a>
+    {{if .Public}}<a href="/news/past"{{if eq .Tab "past"}} aria-current="page"{{end}}>Past lists</a>{{else}}
     <a href="/news/saved"{{if eq .Tab "saved"}} aria-current="page"{{end}}>Saved</a>
     <a href="/news/sources"{{if eq .Tab "sources"}} aria-current="page"{{end}}>Sources</a>
-    <a href="/news/settings"{{if eq .Tab "settings"}} aria-current="page"{{end}}>Settings</a>
+    <a href="/news/settings"{{if eq .Tab "settings"}} aria-current="page"{{end}}>Settings</a>{{end}}
   </nav>
+  {{if .Public}}<a class="button" href="/login?next={{.Here}}">Log in</a>{{end}}
   <button class="theme-toggle" type="button" aria-label="Toggle theme">
     <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
     <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
@@ -52,7 +54,7 @@
   <div class="body">
     <h3><a href="{{$it.URL}}" target="_blank" rel="noopener noreferrer">{{$it.Title}}</a> <span class="host">{{host $it.URL}}</span></h3>
     {{if $x.Label.Line}}<p class="line">{{$x.Label.Line}}</p>{{end}}
-    {{if and $m.Image (eq $m.Kind "pictures")}}<a class="pic" href="{{$it.URL}}" target="_blank" rel="noopener noreferrer"><img src="/news/thumb/{{$it.ID}}" alt="{{$it.Title}}" loading="lazy"></a>{{end}}
+    {{if and $m.Image (eq $m.Kind "pictures")}}<a class="pic" href="{{$it.URL}}" target="_blank" rel="noopener noreferrer"><img src="/news/thumb/{{$it.ID}}{{if .e}}?e={{.e}}{{end}}" alt="{{$it.Title}}" loading="lazy"></a>{{end}}
     {{if $m.Audio}}<audio controls preload="none" src="{{$m.Audio}}"></audio>{{end}}
     <p class="meta">
       {{template "icon" $m.Kind}}{{with length $m}}<span>{{.}}</span>{{end}}
@@ -61,25 +63,25 @@
       {{if not $it.Time.IsZero}}<time datetime="{{$it.Time.Format "2006-01-02T15:04:05Z07:00"}}">{{ago $it.Time}}</time>{{end}}
       {{if $x.Earlier}}<a href="/news/e/{{$x.Earlier}}">in the list of {{$x.Earlier}}</a>{{end}}
     </p>
-    <form class="acts" method="post" action="/news/mark/{{$it.ID}}">
+    {{if not $v.Public}}<form class="acts" method="post" action="/news/mark/{{$it.ID}}">
       <input type="hidden" name="e" value="{{.e}}"><input type="hidden" name="back" value="{{.back}}">
       <button name="do" value="{{if $v.Saved $it.ID}}unsave{{else}}save{{end}}" class="link save" aria-pressed="{{$v.Saved $it.ID}}">{{if $v.Saved $it.ID}}Saved{{else}}Save{{end}}</button>
       <button name="do" value="more" class="link" aria-label="More like this" title="More like this" aria-pressed="{{$v.Voted $it.ID 1}}">More</button>
       <button name="do" value="less" class="link" aria-label="Less like this" title="Less like this" aria-pressed="{{$v.Voted $it.ID -1}}">Less</button>
       {{if $x.Parts}}<button type="button" class="link why" aria-expanded="false">Why {{score $x.Score}}</button>{{end}}
-    </form>
+    </form>{{end}}
     {{if $x.Parts}}<div class="reasons" hidden>{{template "reasons" $x}}</div>{{end}}
   </div>
-  {{if $m.Embed}}<button type="button" class="thumb{{if not $m.Image}} bare{{end}}" data-embed="{{$m.Embed}}" aria-label="Play {{$it.Title}}">{{template "picture" $it}}</button>
-  {{else if $m.Video}}<button type="button" class="thumb{{if not $m.Image}} bare{{end}}" data-video="{{$m.Video}}" aria-label="Play {{$it.Title}}">{{template "picture" $it}}</button>
-  {{else if and $m.Image (ne $m.Kind "pictures")}}<a class="thumb" href="{{$it.URL}}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">{{template "picture" $it}}</a>{{end}}
+  {{if $m.Embed}}<button type="button" class="thumb{{if not $m.Image}} bare{{end}}" data-embed="{{$m.Embed}}" aria-label="Play {{$it.Title}}">{{template "picture" (args "it" $it "e" .e)}}</button>
+  {{else if $m.Video}}<button type="button" class="thumb{{if not $m.Image}} bare{{end}}" data-video="{{$m.Video}}" aria-label="Play {{$it.Title}}">{{template "picture" (args "it" $it "e" .e)}}</button>
+  {{else if and $m.Image (ne $m.Kind "pictures")}}<a class="thumb" href="{{$it.URL}}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">{{template "picture" (args "it" $it "e" .e)}}</a>{{end}}
 </li>
 {{end}}
 
 {{define "outlet"}}{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" title="Discussion">{{.Name}}{{if gt .Points 0}} {{.Points}}{{end}}</a>{{end}}{{end}}
 
-{{define "picture"}}{{$m := .Media}}
-{{if $m.Image}}<img src="/news/thumb/{{.ID}}" alt="" loading="lazy">{{end}}
+{{define "picture"}}{{$m := .it.Media}}
+{{if $m.Image}}<img src="/news/thumb/{{.it.ID}}{{if .e}}?e={{.e}}{{end}}" alt="" loading="lazy">{{end}}
 {{if or $m.Embed $m.Video}}<svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>{{end}}
 {{if $m.Seconds}}<span class="len">{{clock $m.Seconds}}</span>{{end}}
 {{end}}

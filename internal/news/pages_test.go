@@ -33,15 +33,16 @@ func visit(h http.Handler, method, target string, form url.Values, owner bool) *
 	return w
 }
 
-// TestOwnerOnly checks that no page but the assets answers anyone else, and
-// that nothing they send is done.
+// TestOwnerOnly checks that no page but the lists and the assets answers
+// anyone else, and that nothing they send is done. See TestPublicList for
+// what they get of the lists.
 func TestOwnerOnly(t *testing.T) {
 	s := testService(t, newsWeb(), rankConfig())
 	s.step(t.Context())
 	h := Handler(s)
 	id := s.edition("2026-12-29").Items[0].Item.ID
-	for _, p := range []string{"", "week", "e/2026-12-29", "e/2026-12-29/left-out", "past", "saved", "sources", "sources/find?q=x", "settings", "settings/file", "status", "thumb/" + id} {
-		if w := visit(h, "GET", "/news/"+p, nil, true); w.Code != http.StatusOK && !strings.Contains(p, "thumb") {
+	for _, p := range []string{"e/2026-12-29/left-out", "saved", "sources", "sources/find?q=x", "settings", "settings/file"} {
+		if w := visit(h, "GET", "/news/"+p, nil, true); w.Code != http.StatusOK {
 			t.Errorf("GET %s by the owner: %d", p, w.Code)
 		}
 		w := visit(h, "GET", "/news/"+p, nil, false)
@@ -198,7 +199,7 @@ func TestSourcePages(t *testing.T) {
 			t.Errorf("the answer has no %s", want)
 		}
 	}
-	add := url.Values{"url": {"https://blog.example/posts.xml"}, "kind": {"feed"}, "name": {"Blog"}, "trust": {"0.9"}, "site": {"javascript:alert(1)"}}
+	add := url.Values{"url": {"https://blog.example/posts.xml"}, "kind": {"feed"}, "name": {"Blog"}, "trust": {"0.9"}, "private": {"on"}, "site": {"javascript:alert(1)"}}
 	if w := visit(h, "POST", "/news/sources", add, true); w.Code != http.StatusSeeOther {
 		t.Fatalf("adding: %d %s", w.Code, w.Body)
 	}
@@ -211,11 +212,11 @@ func TestSourcePages(t *testing.T) {
 		}
 	}
 	id := sourceID(&Source{Kind: kindFeed, URL: "https://blog.example/posts.xml"})
-	if src := s.current().source(id); src == nil || src.Trust != 0.9 || src.Site != "" {
+	if src := s.current().source(id); src == nil || src.Trust != 0.9 || src.Site != "" || !src.Private {
 		t.Fatalf("added %+v", src)
 	}
 	visit(h, "POST", "/news/sources/"+id, url.Values{"do": {"off"}, "trust": {"0.3"}, "name": {"New"}, "half_life": {"9"}, "edit": {"1"}, "always": {"on"}}, true)
-	if src := s.current().source(id); !src.Off || !src.Always || src.Trust != 0.3 || src.Name != "New" || src.HalfLife != 9 {
+	if src := s.current().source(id); !src.Off || !src.Always || src.Private || src.Trust != 0.3 || src.Name != "New" || src.HalfLife != 9 {
 		t.Errorf("edited %+v", src)
 	}
 	visit(h, "POST", "/news/sources/"+id, url.Values{"trust": {"0.4"}}, true) // the slider alone

@@ -2,13 +2,13 @@
 <div class="page"{{if .Newest}} data-reload{{end}}>
 <div class="head">
   <h1>{{if .Weekly}}{{$v.Title}}{{else}}{{$v.Day .To}}{{end}}</h1>
-  <p class="muted">{{if .Weekly}}{{$v.Short .From}} to {{$v.Short .To}}, the {{len .Items}} best of {{.Total}} items{{else}}{{len .Items}} of {{.Total}} items from {{plural .Sources "source" "sources"}}{{end}}, made at {{$v.Clock .Made}}</p>
+  <p class="muted">{{if .Weekly}}{{$v.Short .From}} to {{$v.Short .To}}, {{if $v.Public}}{{plural (len .Items) "item" "items"}}{{else}}the {{len .Items}} best of {{.Total}} items{{end}}{{else if $v.Public}}{{plural (len .Items) "item" "items"}}{{else}}{{len .Items}} of {{.Total}} items from {{plural .Sources "source" "sources"}}{{end}}, made at {{$v.Clock .Made}}</p>
   <div class="pager">
     {{if .Prev}}<a href="/news/e/{{.Prev}}">‹ {{.Prev}}</a>{{end}}
     {{if .Next}}<a href="/news/e/{{.Next}}">{{.Next}} ›</a>{{end}}
-    <a href="/news/past">All lists</a>
-    <a href="/news/e/{{.ID}}/left-out">Left out</a>
-    {{if .Newest}}<form class="inline" method="post" action="/news/e/{{.ID}}/again"><button class="link">Make again</button></form>{{end}}
+    {{if not $v.Public}}<a href="/news/past">All lists</a>
+    <a href="/news/e/{{.ID}}/left-out">Left out</a>{{end}}
+    {{if and .Newest (not $v.Public)}}<form class="inline" method="post" action="/news/e/{{.ID}}/again"><button class="link">Make again</button></form>{{end}}
   </div>
 </div>
 {{if .Stale}}<p class="note">Your settings changed since this list was made. The next one uses them; <strong>Make again</strong> uses them now.</p>{{end}}
@@ -28,8 +28,9 @@
 <ol class="items">
 {{$id := .ID}}{{range $i, $x := .Items}}{{template "item" (args "x" $x "v" $v "n" (add $i 1) "e" $id "back" (print "/news/e/" $id "#n" (add $i 1)))}}{{end}}
 </ol>
-<p class="end muted">That is all{{if .Weekly}} for this week{{else}} for today{{end}}. <a href="/news/e/{{.ID}}/left-out">See what was left out and why</a>.</p>
+<p class="end muted">That is all{{if .Weekly}} for this week{{else}} for today{{end}}.{{if not $v.Public}} <a href="/news/e/{{.ID}}/left-out">See what was left out and why</a>.{{end}}</p>
+{{else if $v.Public}}<p class="muted">There is nothing on this list.</p>
 {{else}}<p class="muted">Nothing passed your settings. <a href="/news/e/{{.ID}}/left-out">See what was left out and why</a>.</p>{{end}}
-<p class="keys muted">j k move · o open · s save · p play</p>
+<p class="keys muted">j k move · o open {{if not $v.Public}}· s save {{end}}· p play</p>
 </div>
 {{end}}{{end}}

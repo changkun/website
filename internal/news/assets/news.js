@@ -138,8 +138,13 @@
   });
   document.addEventListener('change', function (e) {
     if (e.target.dataset.auto === undefined) return;
-    var out = e.target.parentNode.querySelector('output');
-    post(e.target.form).catch(function () { out.textContent = 'not saved'; });
+    var el = e.target, out = el.parentNode.querySelector('output');
+    post(el.form).then(function () {
+      if (el.type === 'checkbox') out.textContent = '';
+    }).catch(function () {
+      if (el.type === 'checkbox') el.checked = !el.checked; // it shows what is kept
+      out.textContent = 'not saved';
+    });
   });
 
   // j and k move, o opens, s saves, p plays.
