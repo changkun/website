@@ -75,7 +75,7 @@ func languageOf(c *Config) string {
 // reply it allows, so each asks for what its reply can need and no more.
 const (
 	rateTokens  = 16384 // rateAtOnce items took up to 5000
-	briefTokens = 4096  // up to 6 points took about 600
+	briefTokens = 1536  // up to 6 points took about 600
 )
 
 // ask sends the items to a model as JSON and reads its reply, JSON too, into
