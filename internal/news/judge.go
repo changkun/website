@@ -71,9 +71,16 @@ func languageOf(c *Config) string {
 	return "English"
 }
 
+// A request is refused if the key's budget could not pay for the longest
+// reply it allows, so each asks for what its reply can need and no more.
+const (
+	rateTokens  = 16384 // rateAtOnce items took up to 5000
+	briefTokens = 4096  // up to 6 points took about 600
+)
+
 // ask sends the items to a model as JSON and reads its reply, JSON too, into
-// v.
-func (m *model) ask(ctx context.Context, name, prompt string, data promptData, items, v any) error {
+// v. The reply takes at most limit tokens.
+func (m *model) ask(ctx context.Context, name, prompt string, limit int64, data promptData, items, v any) error {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
 	var system strings.Builder
@@ -88,11 +95,13 @@ func (m *model) ask(ctx context.Context, name, prompt string, data promptData, i
 		Model:     name,
 		System:    []luxsdk.Block{{Type: luxsdk.BlockText, Text: system.String()}},
 		Messages:  []luxsdk.Message{luxsdk.UserText(string(user))},
-		MaxTokens: new(int64(16384)),
+		MaxTokens: new(limit),
 	})
 	if err != nil {
 		return err
 	}
+	// What the news costs is these times the gateway's prices.
+	m.log.Printf("news: %s, %s: %d tokens in, %d out", name, strings.TrimSuffix(prompt, ".tmpl"), res.Usage.InputTokens, res.Usage.OutputTokens)
 	var text strings.Builder
 	for _, b := range res.Blocks {
 		if b.Type == luxsdk.BlockText {
@@ -213,7 +222,7 @@ func (m *model) rateItems(ctx context.Context, c *Config, items []*item, texts m
 			var reply struct {
 				Items []answer `json:"items"`
 			}
-			err := m.ask(ctx, m.rate, "rate.tmpl", promptData{Topics: c.Topics, Language: languageOf(c), Pages: texts != nil}, qs, &reply)
+			err := m.ask(ctx, m.rate, "rate.tmpl", rateTokens, promptData{Topics: c.Topics, Language: languageOf(c), Pages: texts != nil}, qs, &reply)
 			if errors.Is(err, errReply) {
 				// One item can spoil the reply for all, so the others are
 				// asked about without it.
@@ -292,7 +301,7 @@ func (m *model) brief(ctx context.Context, c *Config, weekly bool, items []*scor
 	var reply struct {
 		Points []point `json:"points"`
 	}
-	if err := m.ask(ctx, m.write, "brief.tmpl", promptData{Topics: c.Topics, Language: languageOf(c), Weekly: weekly}, qs, &reply); err != nil {
+	if err := m.ask(ctx, m.write, "brief.tmpl", briefTokens, promptData{Topics: c.Topics, Language: languageOf(c), Weekly: weekly}, qs, &reply); err != nil {
 		return nil, err
 	}
 	var out []point
