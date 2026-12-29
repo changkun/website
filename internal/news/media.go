@@ -216,7 +216,7 @@ func embedOf(page string) string {
 			id = segs[1]
 		}
 		if bilibiliID.MatchString(id) {
-			return embedHosts[1] + "/player.html?bvid=" + id + "&autoplay=0"
+			return embedHosts[1] + "/player.html?bvid=" + id + ""
 		}
 	case "vimeo.com", "player.vimeo.com":
 		if vimeoID.MatchString(last) {

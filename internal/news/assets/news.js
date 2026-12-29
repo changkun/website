@@ -49,7 +49,9 @@
     var el;
     if (button.dataset.embed) {
       el = document.createElement('iframe');
-      el.src = button.dataset.embed + (button.dataset.embed.indexOf('?') < 0 ? '?' : '&') + 'autoplay=1';
+      var at = new URL(button.dataset.embed);
+      at.searchParams.set('autoplay', '1');
+      el.src = at.href;
       el.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
       el.allowFullscreen = true;
       el.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses to play without one
