@@ -469,7 +469,10 @@ func expand(input string) (addr string, known []guess) {
 // search returns the sources that words can stand for: new stories and
 // papers with them, and podcasts of that name.
 func search(words string) []guess {
+	// Hacker News takes quotes to mean the whole phrase; the others would
+	// look for the quotes.
 	q := url.QueryEscape(words)
+	words = strings.TrimSpace(strings.NewReplacer(`"`, "", "“", "", "”", "").Replace(words))
 	store := "" // Apple's directory answers by country
 	if strings.ContainsFunc(words, isHan) {
 		store = "&country=CN"
@@ -477,7 +480,7 @@ func search(words string) []guess {
 	return []guess{
 		{Source: Source{Kind: kindHN, Name: "Hacker News: " + words, URL: "https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=50&numericFilters=points%3E2&query=" + q}, how: "Hacker News stories with these words", rank: rankKnown + 1},
 		{Source: Source{Kind: kindFeed, Name: "arXiv: " + words, URL: arxivQuery(`all:"` + words + `"`)}, how: "arXiv papers with these words", rank: rankKnown + 2},
-		{Source: Source{Kind: kindApple, Name: words, URL: "https://itunes.apple.com/search?media=podcast&limit=5&term=" + q + store}, how: "Podcast of this name", rank: rankKnown - 1},
+		{Source: Source{Kind: kindApple, Name: words, URL: "https://itunes.apple.com/search?media=podcast&limit=5&term=" + url.QueryEscape(words) + store}, how: "Podcast of this name", rank: rankKnown - 1},
 		{Source: Source{Kind: kindWeChat, Name: words, URL: weChatList}, how: "WeChat account of this name", rank: rankKnown - 2},
 	}
 }

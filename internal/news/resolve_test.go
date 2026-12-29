@@ -97,6 +97,15 @@ func TestFind(t *testing.T) {
 	}
 }
 
+// TestSearch checks that quotes around a phrase reach only Hacker News.
+func TestSearch(t *testing.T) {
+	for _, g := range search(`"formal verification"`) {
+		if strings.Contains(g.Name, `"`) || g.Kind == kindFeed && g.URL != arxivQuery(`all:"formal verification"`) || g.Kind == kindHN && !strings.HasSuffix(g.URL, "query=%22formal+verification%22") {
+			t.Errorf("%s: %s", g.Name, g.URL)
+		}
+	}
+}
+
 // TestFindNames checks that a source is named after its author alone.
 func TestFindNames(t *testing.T) {
 	got := findWeb().fetcher(true).find(t.Context(), "https://space.bilibili.com/123")
