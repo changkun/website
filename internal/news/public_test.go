@@ -30,6 +30,7 @@ func publicService(t *testing.T) *Service {
 	web.pages["b.example/3"] = `<meta property="og:image" content="https://a.example/1.png"><p>x</p>`
 	c := rankConfig()
 	c.Sources[0].Name = "Secret letters"
+	c.Daily.PerSource = 3 // the item that both have counts for whichever was read first
 	s := testService(t, web, c)
 	s.model = (&fakeModel{
 		brief: `{"points":[{"text":"A secret came out.","items":[1]},{"text":"It says nothing of the item it rests on.","items":[2]}]}`,
