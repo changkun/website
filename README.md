@@ -526,12 +526,18 @@ against topics written in their own words, and makes two lists that end: one
 a day and one a week, each with a summary to skim. Everything is set on the
 page; nothing needs a deploy.
 
+A list has its items by topic, in the order that the topics have in Settings,
+with the best item of each first. What belongs to no topic is last, under
+Other. The topics stay beside the list on a wide screen and above it on a
+narrow one, to go from one to another.
+
 ### Who sees what
 
-Anyone can read the lists, today's and the past ones, without a login. Search
-engines are asked not to list them. Logged in, the owner also sees the items of
-private sources, why each item is there, what was left out, what they saved,
-the sources and the settings, and only they can change anything.
+Anyone can read the lists, today's and the past ones, without a login. They see
+the names of the topics, but not the words or the weights behind them. Search
+engines are asked not to list the pages. Logged in, the owner also sees the
+items of private sources, why each item is there, what was left out, what they
+saved, the sources and the settings, and only they can change anything.
 
 A source is made private with the box beside it on Sources, or with
 `private: true` in `config.yaml`. That takes effect at once, on past lists too.
