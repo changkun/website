@@ -15,8 +15,8 @@ One Go binary serves changkun.de:
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
   shareable by topic. See [Library](#library).
-- `/news/` is the owner's own front page: a daily and a weekly list from the
-  sources they choose. See [News](#news).
+- `/news/` is the owner's own front page, which anyone can read: a daily and a
+  weekly list from the sources they choose. See [News](#news).
 - `/blog/audio/` serves the blog's posts and ideas read aloud. See
   [Speech](#speech).
 
@@ -520,11 +520,28 @@ footer links to the login page, and shows Logout when `signed_in` is set.
 
 ## News
 
-`/news/` is a private front page for the owner. It reads the sources they
+`/news/` is the owner's front page. It reads the sources they
 choose by date or by author, never by a site's own ranking, rates each item
 against topics written in their own words, and makes two lists that end: one
 a day and one a week, each with a summary to skim. Everything is set on the
 page; nothing needs a deploy.
+
+### Who sees what
+
+Anyone can read the lists, today's and the past ones, without a login. Search
+engines are asked not to list them. Logged in, the owner also sees the items of
+private sources, why each item is there, what was left out, what they saved,
+the sources and the settings, and only they can change anything.
+
+A source is made private with the box beside it on Sources, or with
+`private: true` in `config.yaml`. That takes effect at once, on past lists too.
+What visitors get is then without:
+
+- every item that a private source has, even if a public source has it as well;
+- the summary of a list with such an item, because it was written from all of
+  the list's items;
+- the items of a source that was removed, because nothing says any more whether
+  it was private.
 
 ### Add a source
 
