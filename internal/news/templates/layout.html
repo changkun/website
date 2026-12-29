@@ -98,7 +98,7 @@
 {{define "find"}}
 <form class="find" method="get" action="/news/sources/find">
   <label for="q">Add a source</label>
-  <div class="row"><textarea id="q" name="q" rows="1" required placeholder="An address, a handle, an account’s name, or words to follow">{{.}}</textarea><button class="primary">Find</button></div>
+  <div class="row"><textarea id="q" name="q" rows="1" required placeholder="An address, a handle, an account’s name, or words to follow">{{.}}</textarea><button>Find<span class="spin" aria-hidden="true"></span></button></div>
   <p class="muted">A blog, a YouTube or Bilibili channel, a podcast, a Weibo or Zhihu page, a WeChat account, @name@mastodon.social, cs.HC. One per line for several.</p>
 </form>
 {{end}}

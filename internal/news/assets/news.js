@@ -90,6 +90,13 @@
     }
   });
 
+  // The button keeps its size while the server looks, so the box stays put.
+  function looking(go, on) {
+    go.classList.toggle('busy', on);
+    go.disabled = on;
+    if (on) go.setAttribute('aria-label', 'Looking'); else go.removeAttribute('aria-label');
+  }
+
   document.addEventListener('submit', function (e) {
     var form = e.target, b = e.submitter;
     if (form.classList.contains('acts') && b) {
@@ -116,14 +123,12 @@
       return;
     }
     if (form.classList.contains('find')) {
-      var go = $('button', form);
-      go.textContent = 'Looking…';
-      go.disabled = true;
+      looking($('button', form), true);
     }
   });
   window.addEventListener('pageshow', function () {
     var go = $('.find button');
-    if (go) { go.textContent = 'Find'; go.disabled = false; }
+    if (go) looking(go, false);
   });
 
   // Enter looks for the source; Shift and Enter starts another line.
