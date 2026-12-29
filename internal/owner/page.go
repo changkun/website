@@ -17,8 +17,8 @@ var loginHTML string
 var loginPage = template.Must(template.New("login").Parse(loginHTML))
 
 // next matches the pages the login page may go on to: the home page, the
-// library and the blog. The page's script checks the same.
-var next = regexp.MustCompile(`^/((library|blog)/.*)?$`)
+// library, the blog and the news. The page's script checks the same.
+var next = regexp.MustCompile(`^/((library|blog|news)/.*)?$`)
 
 // Handler serves the site's login page at GET /login, takes the latere token
 // at POST /login, and logs out at POST /logout.

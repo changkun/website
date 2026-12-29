@@ -44,6 +44,7 @@ func TestLoginPage(t *testing.T) {
 		"/blog/new":            "/blog/new",
 		"/blog/edit/posts/x/":  "/blog/edit/posts/x/",
 		"/library/t/SYS":       "/library/t/SYS",
+		"/news/week":           "/news/week",
 		"https://example.com/": "/",
 		"//example.com/":       "/",
 		"/\\example.com":       "/",

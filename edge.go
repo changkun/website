@@ -10,6 +10,7 @@ import (
 
 	"changkun.de/x/website/internal/blog"
 	"changkun.de/x/website/internal/library"
+	"changkun.de/x/website/internal/news"
 )
 
 // edgeControl is how long Cloudflare keeps a public answer at its edge,
@@ -49,8 +50,10 @@ func personal(path string) bool {
 	if path == "/login" || path == "/logout" {
 		return true
 	}
-	if strings.HasPrefix(path, library.Prefix) {
-		return !strings.HasPrefix(path, library.Prefix+"assets/")
+	for _, prefix := range []string{library.Prefix, news.Prefix} {
+		if strings.HasPrefix(path, prefix) {
+			return !strings.HasPrefix(path, prefix+"assets/")
+		}
 	}
 	return strings.HasPrefix(path, blog.Prefix+"new") || strings.HasPrefix(path, blog.Prefix+"edit")
 }

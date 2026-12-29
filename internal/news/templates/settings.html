@@ -1,0 +1,91 @@
+{{define "content"}}{{with .Data}}{{$c := .Config}}
+<div class="split">
+<div>
+<div class="head"><h1>Settings</h1><p class="muted">The preview follows what you change. Nothing is kept until you save. <a href="/news/settings/file">Edit as a file</a></p></div>
+{{if .Advice}}<section class="advice"><h2>From your votes</h2>
+{{range .Advice}}<form method="post" action="/news/settings/votes">
+  <input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="to" value="{{num .To}}">
+  <p>{{.More}} more and {{.Less}} less for the {{.Kind}} <strong>{{.Name}}</strong>. Change it from {{num .From}} to {{num .To}}?
+  <button name="do" value="apply">Change</button> <button name="do" value="drop" class="link">No</button></p>
+</form>{{end}}
+</section>{{end}}
+<form id="settings" method="post" action="/news/settings">
+<input type="hidden" name="version" value="{{.Version}}">
+
+<section>
+<h2>Topics</h2>
+<p class="muted">{{if .Model}}Say what belongs to a topic in your own words; a model reads it.{{else}}Without a model, an item belongs to a topic when it has one of these words, so list the words with commas.{{end}} Empty a name to remove its topic.</p>
+<div id="topics">
+{{range $c.Topics}}{{template "topic" .}}{{end}}
+</div>
+<template id="new-topic">{{template "topic" newTopic}}</template>
+<p><button type="button" id="add-topic">Add a topic</button></p>
+</section>
+
+<section>
+<h2>What counts</h2>
+<p class="muted">Only the proportions matter. Votes are compared with the same source’s other items. What you open is never recorded.</p>
+{{with $c.Weights}}
+<label class="slide"><span>Relevance <small>fits a topic</small></span><input type="range" name="w.relevance" min="0" max="100" step="5" value="{{num .Relevance}}"><output>{{num .Relevance}}</output></label>
+<label class="slide"><span>Depth <small>how much there is to learn</small></span><input type="range" name="w.depth" min="0" max="100" step="5" value="{{num .Depth}}"><output>{{num .Depth}}</output></label>
+<label class="slide"><span>Trust <small>in the source</small></span><input type="range" name="w.trust" min="0" max="100" step="5" value="{{num .Trust}}"><output>{{num .Trust}}</output></label>
+<label class="slide"><span>Crowd <small>others’ votes</small></span><input type="range" name="w.crowd" min="0" max="100" step="5" value="{{num .Crowd}}"><output>{{num .Crowd}}</output></label>
+{{end}}
+</section>
+
+<section>
+<h2>Kinds</h2>
+<p class="muted">How much each kind counts. 0 leaves it out.</p>
+{{range kinds}}<label class="slide"><span>{{template "icon" .}} {{kindName .}}</span><input type="range" name="k.{{.}}" min="0" max="1" step="0.1" value="{{num ($c.Kinds.Of .)}}"><output>{{num ($c.Kinds.Of .)}}</output></label>
+{{end}}</section>
+
+<section>
+<h2>Lists</h2>
+<table class="lists">
+<tr><th></th><th>Made</th><th>Items</th><th>At most from one source</th><th>Kept for watching, listening, pictures</th><th>Kept for outside the topics</th></tr>
+{{with $c.Daily}}<tr><th>Daily</th><td><input type="time" name="daily.at" value="{{.At}}" aria-label="Daily: time"></td><td><input type="number" name="daily.size" min="1" max="60" value="{{.Size}}" aria-label="Daily: items"></td><td><input type="number" name="daily.per_source" min="1" max="60" value="{{.PerSource}}" aria-label="Daily: at most from one source"></td><td><input type="number" name="daily.media" min="0" max="20" value="{{.Media}}" aria-label="Daily: kept for watching, listening and pictures"></td><td><input type="number" name="daily.outside" min="0" max="10" value="{{.Outside}}" aria-label="Daily: kept for outside the topics"></td></tr>{{end}}
+{{$days := .Days}}{{with $c.Weekly}}{{$day := .Day}}<tr><th>Weekly</th><td><select name="weekly.day" aria-label="Weekly: day">{{range $days}}<option value="{{.}}"{{if eq . $day}} selected{{end}}>{{.}}</option>{{end}}</select></td><td><input type="number" name="weekly.size" min="1" max="60" value="{{.Size}}" aria-label="Weekly: items"></td><td><input type="number" name="weekly.per_source" min="1" max="60" value="{{.PerSource}}" aria-label="Weekly: at most from one source"></td><td><input type="number" name="weekly.media" min="0" max="20" value="{{.Media}}" aria-label="Weekly: kept for watching, listening and pictures"></td><td><input type="number" name="weekly.outside" min="0" max="10" value="{{.Outside}}" aria-label="Weekly: kept for outside the topics"></td></tr>{{end}}
+</table>
+<div class="pair">
+<label>Summaries in <select name="language"><option value="en"{{if eq $c.Language "en"}} selected{{end}}>English</option><option value="zh"{{if eq $c.Language "zh"}} selected{{end}}>中文</option><option value="auto"{{if eq $c.Language "auto"}} selected{{end}}>each item’s own language</option></select></label>
+<label>Time zone <input name="timezone" value="{{$c.Timezone}}"></label>
+</div>
+</section>
+
+<section>
+<h2>Never show</h2>
+<label class="muted" for="block">Titles with one of these words, one per line</label>
+<textarea id="block" name="block" rows="4">{{range $c.Block}}{{.}}
+{{end}}</textarea>
+</section>
+<p class="save-bar"><button class="primary">Save</button> <span class="muted" id="changed" hidden>Not saved yet</span></p>
+</form>
+</div>
+
+<aside class="try" aria-label="Preview">
+  <div class="try-head"><h2>Preview</h2>
+  <div class="filters" role="group" aria-label="Which list"><button type="button" data-try="daily" aria-pressed="true">Daily</button><button type="button" data-try="weekly" aria-pressed="false">Weekly</button></div></div>
+  <div id="try">{{template "tryout" .Try}}</div>
+</aside>
+</div>
+{{end}}{{end}}
+
+{{define "topic"}}
+<fieldset class="topic">
+  <input type="hidden" name="t.id" value="{{.ID}}">
+  <input name="t.name" value="{{.Name}}" placeholder="Name" aria-label="Topic" class="name">
+  <label class="weight"><input type="range" name="t.weight" min="0" max="1" step="0.1" value="{{num .Weight}}" aria-label="Weight"><output>{{num .Weight}}</output></label>
+  <textarea name="t.about" rows="2" placeholder="What belongs to it" aria-label="What belongs to it">{{.About}}</textarea>
+</fieldset>
+{{end}}
+
+{{define "tryout"}}
+{{if .Err}}<p class="bad">{{.Err}}</p>{{else}}
+<p class="muted">{{if .Same}}The same list as with the settings in use.{{else}}Compared with the settings in use.{{end}}{{if .Drafts}} {{range $i, $t := .Drafts}}{{if $i}}, {{end}}<strong>{{$t}}</strong>{{end}}: matched by words here; the model rates by {{if eq (len .Drafts) 1}}it{{else}}them{{end}} after you save.{{end}}</p>
+<ol class="tries">
+{{range .Items}}<li><span class="move{{if eq .Move "new"}} new{{end}}">{{.Move}}</span><span>{{template "icon" .Item.Media.Kind}} {{.Item.Title}} <span class="muted">{{.Source}} · {{score .Score}}</span></span></li>
+{{else}}<li class="muted">No item passes these settings.</li>{{end}}
+</ol>
+{{if .Gone}}<p class="muted">Gone: {{range $i, $t := .Gone}}{{if $i}}; {{end}}{{$t}}{{end}}</p>{{end}}
+{{end}}
+{{end}}

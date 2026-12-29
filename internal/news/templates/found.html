@@ -1,0 +1,30 @@
+{{define "content"}}{{$have := .Data.Have}}{{$hub := .Data.Hub}}
+<div class="page">
+<div class="head"><h1>What was found</h1></div>
+{{template "find" .Data.Q}}
+{{range .Data.Found}}
+<section class="found">
+  <h2>{{.Input}}</h2>
+  {{range $i, $o := .Options}}
+  <article class="option{{if not $i}} first{{end}}">
+    <form method="post" action="/news/sources" data-add>
+      <input type="hidden" name="url" value="{{.URL}}"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="site" value="{{.Site}}">
+      <div class="top">
+        <label class="grow"><span class="muted">{{.How}}</span><input name="name" value="{{.Name}}" maxlength="80" aria-label="Name"></label>
+        <label class="trust">Trust <input type="range" name="trust" min="0" max="1" step="0.1" value="{{num .Trust}}"><output>{{num .Trust}}</output></label>
+        {{if index $have .ID}}<span class="muted">In your list</span>{{else}}<button class="{{if not $i}}primary{{end}}">Add</button>{{end}}
+      </div>
+    </form>
+    <ul class="preview">
+      {{range $j, $e := .Entries}}{{if lt $j 4}}<li>{{template "icon" .Media.Kind}} <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a> <span class="muted">{{with length .Media}}{{.}} · {{end}}{{if not .Time.IsZero}}{{ago .Time}}{{end}}</span></li>{{end}}{{else}}<li class="muted">It answers, but has nothing right now.</li>{{end}}
+    </ul>
+  </article>
+  {{else}}
+  <p>This cannot be read as it is.</p>
+  {{end}}
+  {{if .Hints}}<p class="muted">RSSHub reads these pages of the site. Paste one with its own values in place of the parts after a colon:</p><ul class="hints">{{range .Hints}}<li><code>{{.}}</code></li>{{end}}</ul>{{end}}
+  {{if .Tried}}<details{{if not .Options}} open{{end}}><summary>{{plural (len .Tried) "way" "ways"}} that did not work</summary><ul class="tried">{{range .Tried}}<li>{{if .What}}{{.What}}: {{end}}<span class="muted">{{.Err}}</span></li>{{end}}</ul></details>{{end}}
+</section>
+{{end}}
+</div>
+{{end}}

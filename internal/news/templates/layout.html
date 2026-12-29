@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>{{.Title}} · News</title>
+<meta name="color-scheme" content="light dark">
+<script src="/news/assets/theme.js?v={{assetVersion}}"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/news/assets/news.css?v={{assetVersion}}">
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="i-article" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></symbol>
+  <symbol id="i-video" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><path d="M6.7 5.9v4.2L10.2 8z"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 16 16"><path d="M2.5 10V8.5a5.5 5.5 0 0 1 11 0V10M2.5 9.5h2v4h-2zM11.5 9.5h2v4h-2z"/></symbol>
+  <symbol id="i-paper" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.5 12v-2M8 12V7.5M10.5 12V9"/></symbol>
+  <symbol id="i-pictures" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="1"/><circle cx="5.2" cy="6.3" r="1.1"/><path d="M2 12l4-3.5 2.5 2L11.5 7.5 14 10"/></symbol>
+</svg>
+<header class="site">
+  <div class="site-name"><a href="/">Changkun Ou</a><span class="sep">/</span><a href="/news/">News</a></div>
+  <nav aria-label="News">
+    <a href="/news/"{{if eq .Tab "today"}} aria-current="page"{{end}}>Today</a>
+    <a href="/news/week"{{if eq .Tab "week"}} aria-current="page"{{end}}>Week</a>
+    <a href="/news/saved"{{if eq .Tab "saved"}} aria-current="page"{{end}}>Saved</a>
+    <a href="/news/sources"{{if eq .Tab "sources"}} aria-current="page"{{end}}>Sources</a>
+    <a href="/news/settings"{{if eq .Tab "settings"}} aria-current="page"{{end}}>Settings</a>
+  </nav>
+  <button class="theme-toggle" type="button" aria-label="Toggle theme">
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+  </button>
+</header>
+<p class="status" id="doing" data-lists="{{.Lists}}" role="status"{{if not .Doing}} hidden{{end}}><span class="spin" aria-hidden="true"></span><span class="what">{{.Doing}}</span>…</p>
+{{if .Notice}}<p class="status bad">{{.Notice}}</p>{{end}}
+<main>
+{{template "content" .}}
+</main>
+<script src="/news/assets/news.js?v={{assetVersion}}" defer></script>
+</body>
+</html>
+
+{{define "icon"}}<svg class="ti" role="img" aria-label="{{kindName .}}"><title>{{kindName .}}</title><use href="#i-{{.}}"/></svg>{{end}}
+
+{{define "item"}}{{$x := .x}}{{$it := $x.Item}}{{$v := .v}}{{$m := $it.Media}}
+<li class="item{{if $v.Saved $it.ID}} is-saved{{end}}" id="{{if .n}}n{{.n}}{{else}}i-{{$it.ID}}{{end}}" data-id="{{$it.ID}}" data-kind="{{$m.Kind}}" data-topic="{{$x.Label.Topic}}">
+  {{if .n}}<span class="rank">{{.n}}</span>{{end}}
+  <div class="body">
+    <h3><a href="{{$it.URL}}" target="_blank" rel="noopener noreferrer">{{$it.Title}}</a> <span class="host">{{host $it.URL}}</span></h3>
+    {{if $x.Label.Line}}<p class="line">{{$x.Label.Line}}</p>{{end}}
+    {{if and $m.Image (eq $m.Kind "pictures")}}<a class="pic" href="{{$it.URL}}" target="_blank" rel="noopener noreferrer"><img src="/news/thumb/{{$it.ID}}" alt="{{$it.Title}}" loading="lazy"></a>{{end}}
+    {{if $m.Audio}}<audio controls preload="none" src="{{$m.Audio}}"></audio>{{end}}
+    <p class="meta">
+      {{template "icon" $m.Kind}}{{with length $m}}<span>{{.}}</span>{{end}}
+      {{if not $x.Own}}<span>{{$x.Source}}</span>{{end}}{{range $x.Also}}{{template "outlet" .}}{{end}}
+      {{if $x.Outside}}<span class="tag">outside your topics</span>{{else if $x.Topic}}<span>{{$x.Topic}}</span>{{end}}
+      {{if not $it.Time.IsZero}}<time datetime="{{$it.Time.Format "2006-01-02T15:04:05Z07:00"}}">{{ago $it.Time}}</time>{{end}}
+      {{if $x.Earlier}}<a href="/news/e/{{$x.Earlier}}">in the list of {{$x.Earlier}}</a>{{end}}
+    </p>
+    <form class="acts" method="post" action="/news/mark/{{$it.ID}}">
+      <input type="hidden" name="e" value="{{.e}}"><input type="hidden" name="back" value="{{.back}}">
+      <button name="do" value="{{if $v.Saved $it.ID}}unsave{{else}}save{{end}}" class="link save" aria-pressed="{{$v.Saved $it.ID}}">{{if $v.Saved $it.ID}}Saved{{else}}Save{{end}}</button>
+      <button name="do" value="more" class="link" aria-label="More like this" title="More like this" aria-pressed="{{$v.Voted $it.ID 1}}">More</button>
+      <button name="do" value="less" class="link" aria-label="Less like this" title="Less like this" aria-pressed="{{$v.Voted $it.ID -1}}">Less</button>
+      {{if $x.Parts}}<button type="button" class="link why" aria-expanded="false">Why {{score $x.Score}}</button>{{end}}
+    </form>
+    {{if $x.Parts}}<div class="reasons" hidden>{{template "reasons" $x}}</div>{{end}}
+  </div>
+  {{if $m.Embed}}<button type="button" class="thumb{{if not $m.Image}} bare{{end}}" data-embed="{{$m.Embed}}" aria-label="Play {{$it.Title}}">{{template "picture" $it}}</button>
+  {{else if $m.Video}}<button type="button" class="thumb{{if not $m.Image}} bare{{end}}" data-video="{{$m.Video}}" aria-label="Play {{$it.Title}}">{{template "picture" $it}}</button>
+  {{else if and $m.Image (ne $m.Kind "pictures")}}<a class="thumb" href="{{$it.URL}}" target="_blank" rel="noopener noreferrer" tabindex="-1" aria-hidden="true">{{template "picture" $it}}</a>{{end}}
+</li>
+{{end}}
+
+{{define "outlet"}}{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener noreferrer" title="Discussion">{{.Name}}{{if gt .Points 0}} {{.Points}}{{end}}</a>{{end}}{{end}}
+
+{{define "picture"}}{{$m := .Media}}
+{{if $m.Image}}<img src="/news/thumb/{{.ID}}" alt="" loading="lazy">{{end}}
+{{if or $m.Embed $m.Video}}<svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>{{end}}
+{{if $m.Seconds}}<span class="len">{{clock $m.Seconds}}</span>{{end}}
+{{end}}
+
+{{define "reasons"}}
+<table>
+  {{range .Parts}}<tr><th>{{.Name}}</th><td><progress max="1" value="{{num .Value}}"></progress></td><td>{{percent .Value}}</td><td class="muted">counts {{percent .Weight}}{{if .Note}} · {{.Note}}{{end}}</td></tr>
+  {{end}}{{if lt .Fresh 1.0}}<tr><th>age</th><td><progress max="1" value="{{num .Fresh}}"></progress></td><td>× {{percent .Fresh}}</td><td class="muted">what its age leaves of the score</td></tr>{{end}}
+  {{if lt .Kind 1.0}}<tr><th>kind</th><td><progress max="1" value="{{num .Kind}}"></progress></td><td>× {{percent .Kind}}</td><td class="muted">what {{kindName .Item.Media.Kind}} counts</td></tr>{{end}}
+</table>
+<p class="muted">Rated by {{basis .Label}}.{{if .Always}} You asked for every post of this source.{{end}}</p>
+{{end}}
+
+{{define "find"}}
+<form class="find" method="get" action="/news/sources/find">
+  <label for="q">Add a source</label>
+  <div class="row"><textarea id="q" name="q" rows="1" required placeholder="An address, a handle, an account’s name, or words to follow">{{.}}</textarea><button class="primary">Find</button></div>
+  <p class="muted">A blog, a YouTube or Bilibili channel, a podcast, a Weibo or Zhihu page, a WeChat account, @name@mastodon.social, cs.HC. One per line for several.</p>
+</form>
+{{end}}

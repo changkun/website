@@ -1,5 +1,6 @@
 website
 .env
+.env.rsshub
 data
 .DS_Store
 node_modules

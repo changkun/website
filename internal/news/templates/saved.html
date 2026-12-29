@@ -1,0 +1,8 @@
+{{define "content"}}{{$v := .}}
+<div class="page">
+<div class="head"><h1>Saved</h1><p class="muted">Saved items stay until you take them off.</p></div>
+{{if .Data}}<ol class="items plain">
+{{range .Data}}{{template "item" (args "x" . "v" $v "n" 0 "e" "" "back" "/news/saved")}}{{end}}
+</ol>{{else}}<p class="muted">Nothing is saved yet. Press Save below an item, or s on the keyboard.</p>{{end}}
+</div>
+{{end}}

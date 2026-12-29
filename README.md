@@ -15,6 +15,8 @@ One Go binary serves changkun.de:
   blog. See [Folders](#folders).
 - `/library/` is Changkun's Zotero library, browsable by the owner and
   shareable by topic. See [Library](#library).
+- `/news/` is the owner's own front page: a daily and a weekly list from the
+  sources they choose. See [News](#news).
 - `/blog/audio/` serves the blog's posts and ideas read aloud. See
   [Speech](#speech).
 
@@ -31,8 +33,8 @@ $ make build && make up
 
 The site needs no configuration. Without the publishing credentials, the
 blog's editor previews but does not publish; without the Zotero credentials,
-`/library/` answers 503; without `OPENAI_API_KEY`, no new audio of the blog
-is made.
+`/library/` answers 503; without anyone allowed to log in, `/news/` answers
+503; without `OPENAI_API_KEY`, no new audio of the blog is made.
 
 ## Layout
 
@@ -49,7 +51,9 @@ is made.
 | `internal/speech/` | The blog read aloud: the text that is read, its chunks, the voice, the MP3 files, the worker |
 | `speak.go` | Starts the speech worker, and the `speak` command that runs it once |
 | `internal/library/` | The library: Zotero sync, owner pages, shares, comments |
-| `internal/owner/` | The owner's login and session, for the library and the editor |
+| `internal/news/` | The owner's news: sources, ratings, the daily and weekly lists, their pages |
+| `internal/news/prompts/` | Model prompts for rating and for the summaries |
+| `internal/owner/` | The owner's login and session, for the library, the news and the editor |
 | `internal/githubtest/` | GitHub's API served from a bare repository on disk, for tests |
 | `tools/covers/` | Renders the cover images of the books page (Node, not part of the binary) |
 
@@ -509,10 +513,78 @@ flow with `/login-sdk.js`, so `https://changkun.de/login` must be on the
 sets its own cookie for the whole site for 30 days, and a `signed_in` cookie
 that pages' scripts may read. A page that needs the owner sends a visitor to
 `/login?next=<page>`, which goes back after; `next` may be the home page or a
-page of the library or the blog. `POST /logout` ends the session, and the
+page of the library, the blog or the news. `POST /logout` ends the session, and the
 login page it goes on to logs out of latere too, so pages that read the latere
 token, such as urlstat's dashboard, are logged out with it. The home page's
 footer links to the login page, and shows Logout when `signed_in` is set.
+
+## News
+
+`/news/` is a private front page for the owner. It reads the sources they
+choose by date or by author, never by a site's own ranking, rates each item
+against topics written in their own words, and makes two lists that end: one
+a day and one a week, each with a summary to skim. Everything is set on the
+page; nothing needs a deploy.
+
+### Add a source
+
+Paste anything into the box on Sources, one per line. The server finds out how
+to read it and shows what it has now, before it is added:
+
+| Paste | Read through |
+|---|---|
+| A site or a feed's address | The feed it announces or links to, else a feed at a usual place, else the page itself, watched for new links |
+| A YouTube channel or one of its videos | The channel's feed |
+| A Bilibili, Weibo, 小宇宙 or Zhihu page, and other sites without feeds | [RSSHub](https://docs.rsshub.app), over 1,000 sites |
+| The name of a WeChat account, or one of its articles | wechat2rss's public list of accounts |
+| A podcast's name or its Apple Podcasts page | The podcast's feed |
+| `@name@mastodon.social` | The account's feed |
+| `cs.HC`, or words | arXiv; Hacker News stories and arXiv papers with these words |
+
+A page that a site fills by its own choice, such as Bilibili's front page, a
+hot list or a trending page, is refused, and the page says why. A few sites,
+such as Zhihu, answer RSSHub only with a login: put it in `.env.rsshub`, for
+example `ZHIHU_COOKIES=...`, and run `docker compose up -d rsshub`.
+
+### How an item is ranked
+
+```
+score = 100 x (weighted mean of relevance, depth, trust, crowd) x freshness x kind
+```
+
+- Relevance: how well it fits a topic, times the topic's weight. Rated by
+  `LLM_TITLE_MODEL`, or matched by the topic's words without a key.
+- Depth: how much there is to learn from it, rated by the model.
+- Trust: set for each source.
+- Crowd: votes, compared with the same source's other items only.
+- Freshness: halves over days, more slowly for a source that posts rarely.
+  Only the daily list uses it.
+- Kind: a weight for reading, watching, listening, papers and pictures.
+
+A signal that is unknown is left out of the mean. Some places are kept: for
+things to watch, hear or look at, for items from outside the topics, and for
+sources set to show every post. No source has more than its share. Why, on an
+item, shows its score part by part, and Left out lists what did not make it,
+each with its reason.
+
+What the owner opens is not recorded. More and Less are counted, and from
+three of a kind on, Settings suggests a change, which the owner may apply.
+
+### Data
+
+```
+$LIBRARY_DIR/news/
+  config.yaml       topics, sources, weights, lists; also editable on the page
+  marks.json        what was saved and voted on
+  items.json        the items of the last weeks, and their ratings
+  sources.json      when each source was read, and its last error
+  editions/         one file per list, daily and weekly
+  thumbs/           small copies of the pictures
+```
+
+`config.yaml`, `marks.json` and `editions/` exist nowhere else; back them up.
+Pictures are fetched by the server, and a video's player is loaded from its
+site only when the owner presses play.
 
 ## Configuration
 
@@ -529,8 +601,8 @@ default.
 | `WWW_SITES` | | Comma-separated `host=folder` pairs, such as `golang.design=/www/golang.design`. Each host, and its `www.` name, is served from its folder |
 | `LLM_BASE_URL` | `https://api.latere.ai/v1/models` | Lux gateway root |
 | `LLM_API_KEY` | | Lux Key |
-| `LLM_MODEL` | `anthropic/claude-opus-5.5` | Writes the deep dive |
-| `LLM_TITLE_MODEL` | `anthropic/claude-haiku-5.5` | Titles, slugs, polishing, translation |
+| `LLM_MODEL` | `anthropic/claude-opus-5.5` | Writes the deep dive and the summaries of the news lists |
+| `LLM_TITLE_MODEL` | `anthropic/claude-haiku-5.5` | Titles, slugs, polishing, translation, rating the news |
 | `GIT_TOKEN` | | GitHub token that can write to `GIT_REPO` |
 | `GIT_REPO` | `changkun/blog` | Target repository, as `owner/repo` |
 | `GIT_API_URL` | `https://api.github.com` | GitHub API root; point it at a stand-in, such as `internal/githubtest`, to commit elsewhere |
@@ -542,9 +614,10 @@ default.
 | `AUTH_JWKS_URL` | `$AUTH_URL/.well-known/jwks.json` | JWKS that verifies tokens |
 | `ZOTERO_USER_ID` | | Zotero user id, from zotero.org/settings/keys |
 | `ZOTERO_API_KEY` | | Read-only Zotero key: library access only, notes and write off |
-| `LIBRARY_DIR` | `/data` | Holds `cache.json` and `state/` |
+| `LIBRARY_DIR` | `/data` | Holds `cache.json`, `state/` and `news/` |
 | `SYNC_INTERVAL` | `15m` | Time between syncs, at least `1m` |
 | `ZOTERO_API_URL` | `https://api.zotero.org` | Zotero Web API root |
+| `RSSHUB_URL` | | RSSHub, which reads sites without feeds for `/news/`. `docker-compose.yml` runs one and sets it. Unset leaves those sites out |
 | `AUDIO_DIR` | `/data/audio` | Holds the audio of the blog's pages, served at `/blog/audio/` |
 | `OPENAI_API_KEY` | | OpenAI key. It speaks the blog's pages and makes the photos among the deep dives' figures. Unset makes no audio, and the figures are diagrams only |
 | `LIBRARY_DEV_OWNER` | | `1` makes requests from this machine the owner, for local runs |

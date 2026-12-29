@@ -278,7 +278,7 @@
                 // go on to is kept across the round trip. The server checks
                 // the same pattern.
                 var next = {{.}};
-                if (params.has('code') && saved && /^\/((library|blog)\/.*)?$/.test(saved.next)) next = saved.next;
+                if (params.has('code') && saved && /^\/((library|blog|news)\/.*)?$/.test(saved.next)) next = saved.next;
                 function offer(msg) {
                     status.textContent = msg;
                     button.hidden = false;

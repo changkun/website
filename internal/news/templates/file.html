@@ -1,0 +1,10 @@
+{{define "content"}}
+<div class="page">
+<div class="head"><h1>config.yaml</h1><p class="muted">All settings and sources in one file, which can also be edited on the server. A new source needs only a <code>url</code>. <a href="/news/settings">Back to the form</a></p></div>
+<form method="post" action="/news/settings/file">
+  <textarea class="file" name="file" rows="30" spellcheck="false" aria-label="config.yaml">{{.Data.Text}}</textarea>
+  <input type="hidden" name="was" value="{{.Data.Was}}">
+  <p><button class="primary">Save</button></p>
+</form>
+</div>
+{{end}}

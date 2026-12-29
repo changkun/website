@@ -3,8 +3,9 @@
 // license that can be found in the LICENSE file.
 
 // Main serves changkun.de: the embedded static site, the folders of WWW_DIR,
-// and, when configured, the library under /library/. It also serves the sites WWW_SITES lists, such as golang.design,
-// each from a folder of its own.
+// and, when configured, the library under /library/ and the owner's news under
+// /news/. It also serves the sites WWW_SITES lists, such as golang.design, each
+// from a folder of its own.
 //
 // With a command as its first argument it runs the command instead:
 //
@@ -29,6 +30,7 @@ import (
 	"changkun.de/x/website/internal/blog"
 	"changkun.de/x/website/internal/ideas"
 	"changkun.de/x/website/internal/library"
+	"changkun.de/x/website/internal/news"
 	"changkun.de/x/website/internal/offline"
 	"changkun.de/x/website/internal/owner"
 	"changkun.de/x/website/internal/speech"
@@ -98,6 +100,12 @@ func serve(ctx context.Context, ln net.Listener, l *log.Logger) error {
 		return err
 	}
 	lib.Run(ctx)
+	nws, err := news.New(l, own)
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	nws.Run(ctx)
 	svc := ideas.New(l)
 	ed := &blog.Editor{Owner: own.Is, Login: "/login"}
 	if svc != nil {
@@ -118,6 +126,7 @@ func serve(ctx context.Context, ln net.Listener, l *log.Logger) error {
 
 	r.Handle("/", site)
 	r.Handle(library.Prefix, library.Handler(lib))
+	r.Handle(news.Prefix, news.Handler(nws))
 	// What a reader saves to read a book without a connection.
 	r.Handle(offline.Prefix, offline.Handler(os.Getenv("WWW_DIR"), fsys, l))
 	// The audio of the blog's pages, made apart from the checkout.

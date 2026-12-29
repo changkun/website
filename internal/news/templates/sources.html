@@ -1,0 +1,33 @@
+{{define "content"}}{{$lists := .Data.Lists}}
+<div class="page">
+<div class="head"><h1>Sources</h1><p class="muted">Each is read by date, once an hour. A site’s own ranking is never used.</p></div>
+{{template "find" ""}}
+{{if not .Data.Hub}}<p class="note">RSSHub is not connected. Sites that have no feed, such as Bilibili, Weibo and Zhihu, need it: set RSSHUB_URL.</p>{{end}}
+<ul class="sources">
+{{range .Data.Rows}}
+<li id="s-{{.ID}}" class="source{{if .Off}} off{{end}}">
+  <form method="post" action="/news/sources/{{.ID}}">
+    <div class="what">
+      <h3><a href="{{or .Site .URL}}" target="_blank" rel="noopener noreferrer">{{or .Name .URL}}</a></h3>
+      <p class="muted">
+        {{if .Off}}<span>Off</span>{{else if .State.Err}}<span class="bad">{{.State.Err}}</span><span>last read {{ago .State.OK}}</span>{{else if .State.OK.IsZero}}<span>Not read yet</span>{{else}}{{with pace .State.Every}}<span>{{.}}</span>{{end}}{{if not .State.Last.IsZero}}<span>newest {{ago .State.Last}}</span>{{end}}{{end}}
+        {{if and .Always (not .Off)}}<span class="tag">every post</span>{{end}}<span>{{plural .Placed "item" "items"}} in the last {{if eq $lists 1}}list{{else}}{{$lists}} lists{{end}}</span>
+      </p>
+    </div>
+    <label class="trust">Trust <input type="range" name="trust" min="0" max="1" step="0.1" value="{{num .Trust}}" data-auto><output>{{num .Trust}}</output></label>
+    <details>
+      <summary>Edit</summary>
+      <div class="edit">
+        <label>Name <input name="name" value="{{.Name}}" maxlength="80"></label>
+        <label>Half-life in days <input name="half_life" type="number" min="0" max="365" value="{{if .HalfLife}}{{.HalfLife}}{{end}}" placeholder="auto: {{printf "%.0f" .Half}}"></label>
+        <label class="check"><input type="hidden" name="edit" value="1"><input type="checkbox" name="always"{{if .Always}} checked{{end}}> Show every post, whatever its topic</label>
+        <p class="muted addr">{{.Kind}} · {{.URL}}</p>
+        <p class="buttons"><button class="primary" name="do" value="save">Save</button> <button name="do" value="read">Read now</button> <button name="do" value="{{if .Off}}on{{else}}off{{end}}">{{if .Off}}Turn on{{else}}Turn off{{end}}</button> <button name="do" value="remove" class="danger">Remove</button></p>
+      </div>
+    </details>
+  </form>
+</li>
+{{end}}
+</ul>
+</div>
+{{end}}

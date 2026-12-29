@@ -379,6 +379,16 @@ func TestBinaryEditsPost(t *testing.T) {
 	api := httptest.NewServer(githubtest.Handler(bare))
 	t.Cleanup(api.Close)
 
+	// The owner's news has no sources here, so it reads nothing from the
+	// internet.
+	news := filepath.Join(tmp, "data", "news", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(news), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(news, []byte("sources: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	addr, out, _ := startSite(t,
 		"WWW_DIR="+filepath.Join(tmp, "www"),
 		"LIBRARY_DIR="+filepath.Join(tmp, "data"),
@@ -397,6 +407,12 @@ func TestBinaryEditsPost(t *testing.T) {
 		defer resp.Body.Close()
 		b, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, b
+	}
+
+	for _, path := range []string{"/news/", "/news/sources", "/news/settings"} {
+		if code, body := get(t, addr, path); code != http.StatusOK || !bytes.Contains(body, []byte("/news/assets/news.css")) {
+			t.Errorf("GET %s = %d\n%s", path, code, out.String())
+		}
 	}
 
 	code, body := get(t, addr, "/blog/posts/a-bundle/")

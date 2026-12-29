@@ -12,7 +12,7 @@ services:
     deploy:
       replicas: 1
     # .env is optional: without it the site serves, the blog's editor only
-    # previews, and /library/ answers 503.
+    # previews, and /library/ and /news/ answer 503.
     env_file:
       - path: .env
         required: false
@@ -21,12 +21,13 @@ services:
     volumes:
       - /www/changkun.de:/www/changkun.de:ro
       - /www/golang.design:/www/golang.design:ro
-      # The library's cache.json and state/, written by the server.
+      # The library's cache.json and state/, and news/, written by the server.
       - ./data:/data
     environment:
       WWW_DIR: /www/changkun.de
       WWW_CORS: /demos/
       WWW_SITES: golang.design=/www/golang.design
+      RSSHUB_URL: http://rsshub:1200
     logging:
       driver: json-file
       options:
@@ -34,6 +35,31 @@ services:
         max-file: "3"
     networks:
       - traefik_proxy
+      - feeds
+  # RSSHub makes feeds of sites that have none, for /news/. Only the website
+  # reaches it. This image has a browser, which some sites need; it takes
+  # 2 GB of disk and about 0.5 GB of memory. The site runs without it, and
+  # /news/ then says which sources it cannot read.
+  rsshub:
+    container_name: rsshub
+    restart: always
+    image: diygod/rsshub:chromium-bundled
+    # .env.rsshub is optional: logins for the sites that ask for one, such as
+    # ZHIHU_COOKIES. See docs.rsshub.app/deploy/config.
+    env_file:
+      - path: .env.rsshub
+        required: false
+    environment:
+      NODE_ENV: production
+    mem_limit: 1500m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - feeds
 networks:
+  feeds:
   traefik_proxy:
     external: true

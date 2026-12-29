@@ -1,0 +1,19 @@
+{{define "content"}}{{$v := .}}{{with .Data}}
+<div class="page">
+<div class="head">
+  <h1>Left out</h1>
+  <p class="muted">What <a href="/news/e/{{.ID}}">{{if .Weekly}}the list of {{.ID}}{{else}}the list of {{$v.Short .To}}{{end}}</a> does not have, and why. The highest scores come first.</p>
+</div>
+<table class="rows">
+<thead><tr><th class="num">Score</th><th>Item</th><th>Source</th><th>Why not</th></tr></thead>
+<tbody>
+{{range .Dropped}}<tr>
+  <td class="num">{{score .Score}}</td>
+  <td class="wide">{{template "icon" .Item.Media.Kind}} <a href="{{.Item.URL}}" target="_blank" rel="noopener noreferrer">{{.Item.Title}}</a></td>
+  <td>{{.Source}}</td>
+  <td class="muted">{{.Reason}}</td>
+</tr>{{else}}<tr><td colspan="4" class="muted">Nothing was left out.</td></tr>{{end}}
+</tbody>
+</table>
+</div>
+{{end}}{{end}}
