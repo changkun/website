@@ -87,8 +87,52 @@
     if (b.dataset.show !== undefined) {
       all('[data-show]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
       all('.item').forEach(function (i) { i.hidden = !!b.dataset.show && i.dataset.kind !== b.dataset.show; });
+      // A topic counts what is shown of it, and is gone if that is nothing.
+      all('.topic-list').forEach(function (list) {
+        var n = all('.item', list).filter(function (i) { return !i.hidden; }).length;
+        var link = $('.topics a[href="#' + list.id + '"]');
+        list.hidden = !n;
+        if (!link) return;
+        link.hidden = !n;
+        $('.n', link).textContent = $('h2 .n', list).textContent = n;
+      });
+      mark();
     }
   });
+
+  // The topic that is being read is marked among the topics.
+  var topics = $('.topics'), marking = false;
+  function mark() {
+    marking = false;
+    if (!topics) return;
+    var line = parseFloat(getComputedStyle(root).scrollPaddingTop) + 8;
+    var lists = all('.topic-list').filter(function (l) { return !l.hidden; });
+    var now = lists.filter(function (l) { return l.getBoundingClientRect().top <= line; }).pop();
+    if (now && innerHeight + scrollY >= root.scrollHeight - 2) {
+      // At the end of the page the last ones cannot come up to the line.
+      var wanted = lists.filter(function (l) { return '#' + l.id === location.hash; })[0];
+      now = wanted && lists.indexOf(wanted) > lists.indexOf(now) ? wanted : now;
+    }
+    all('a', topics).forEach(function (a) {
+      var on = !!now && a.getAttribute('href') === '#' + now.id;
+      if (on === a.hasAttribute('aria-current')) return;
+      if (!on) return a.removeAttribute('aria-current');
+      a.setAttribute('aria-current', 'true');
+      // In the row, what is marked is in sight.
+      topics.scrollTo({ left: a.offsetLeft - (topics.clientWidth - a.offsetWidth) / 2 });
+    });
+  }
+  function marked() {
+    if (!marking) { marking = true; requestAnimationFrame(mark); }
+  }
+  function measure() {
+    root.style.setProperty('--topics', topics.offsetHeight + 'px');
+    marked();
+  }
+  if (topics) {
+    addEventListener('scroll', marked, { passive: true });
+    new ResizeObserver(measure).observe(topics);
+  }
 
   // The button keeps its size while the server looks, so the box stays put.
   function looking(go, on) {

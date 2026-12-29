@@ -29,8 +29,9 @@ func (c *Config) public(it *item) bool {
 	return len(it.Seen) > 0
 }
 
-// publicEdition returns a copy of e with what anyone may see. How the items
-// were rated, the topics they belong to and what was left out are not in it.
+// publicEdition returns a copy of e with what anyone may see: of each item
+// what it is and its topic, but not how it was rated, and nothing of what was
+// left out.
 func (c *Config) publicEdition(e *edition) *edition {
 	out := &edition{ID: e.ID, Weekly: e.Weekly, From: e.From, To: e.To, Made: e.Made}
 	for _, x := range e.Items {
@@ -40,13 +41,15 @@ func (c *Config) publicEdition(e *edition) *edition {
 		out.Items = append(out.Items, &scored{
 			Item:    item{ID: x.Item.ID, Title: x.Item.Title, URL: x.Item.URL, Time: x.Item.Time, Media: x.Item.Media},
 			Label:   label{Line: x.Label.Line},
+			Topic:   x.Topic,
+			Outside: x.Outside,
 			Source:  x.Source,
 			Also:    x.Also,
 			Earlier: x.Earlier,
 		})
 	}
 	// The summary was written from all items, and a point may say more than
-	// the items it names. Without a model it is made of the topics' names.
+	// the items it names. Without a model it only counts the topics' items.
 	if len(out.Items) == len(e.Items) && !e.ByWords {
 		out.Brief = e.Brief
 	}

@@ -25,10 +25,17 @@
   <button type="button" data-show="" aria-pressed="true">All <span class="n">{{len .Items}}</span></button>
   {{$k := .Kinds}}{{range kinds}}{{$n := index $k .}}{{if $n}}<button type="button" data-show="{{.}}" aria-pressed="false">{{kindName .}} <span class="n">{{$n}}</span></button>{{end}}{{end}}
 </div>
-<ol class="items">
-{{$id := .ID}}{{range $i, $x := .Items}}{{template "item" (args "x" $x "v" $v "n" (add $i 1) "e" $id "back" (print "/news/e/" $id "#n" (add $i 1)))}}{{end}}
+{{$id := .ID}}{{$several := gt (len .Sections) 1}}
+{{if $several}}<nav class="topics" aria-label="Topics">
+  {{range $i, $s := .Sections}}<a href="#topic-{{add $i 1}}">{{.Name}} <span class="n">{{len .Items}}</span></a>
+  {{end}}</nav>{{end}}
+{{range $i, $s := .Sections}}<section class="topic-list" id="topic-{{add $i 1}}">
+{{if $several}}<h2>{{.Name}} <span class="n">{{len .Items}}</span></h2>{{end}}
+<ol class="items" start="{{(index .Items 0).N}}">
+{{range .Items}}{{template "item" (args "x" .X "v" $v "n" .N "e" $id "back" (print "/news/e/" $id "#n" .N) "sorted" $several)}}{{end}}
 </ol>
-<p class="end muted">That is all{{if .Weekly}} for this week{{else}} for today{{end}}.{{if not $v.Public}} <a href="/news/e/{{.ID}}/left-out">See what was left out and why</a>.{{end}}</p>
+</section>
+{{end}}<p class="end muted">That is all{{if .Weekly}} for this week{{else}} for today{{end}}.{{if not $v.Public}} <a href="/news/e/{{.ID}}/left-out">See what was left out and why</a>.{{end}}</p>
 {{else if $v.Public}}<p class="muted">There is nothing on this list.</p>
 {{else}}<p class="muted">Nothing passed your settings. <a href="/news/e/{{.ID}}/left-out">See what was left out and why</a>.</p>{{end}}
 <p class="keys muted">j k move · o open {{if not $v.Public}}· s save {{end}}· p play</p>

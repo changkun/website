@@ -49,7 +49,7 @@
 {{define "icon"}}<svg class="ti" role="img" aria-label="{{kindName .}}"><title>{{kindName .}}</title><use href="#i-{{.}}"/></svg>{{end}}
 
 {{define "item"}}{{$x := .x}}{{$it := $x.Item}}{{$v := .v}}{{$m := $it.Media}}
-<li class="item{{if $v.Saved $it.ID}} is-saved{{end}}" id="{{if .n}}n{{.n}}{{else}}i-{{$it.ID}}{{end}}" data-id="{{$it.ID}}" data-kind="{{$m.Kind}}" data-topic="{{$x.Label.Topic}}">
+<li class="item{{if $v.Saved $it.ID}} is-saved{{end}}" id="{{if .n}}n{{.n}}{{else}}i-{{$it.ID}}{{end}}" data-id="{{$it.ID}}" data-kind="{{$m.Kind}}">
   {{if .n}}<span class="rank">{{.n}}</span>{{end}}
   <div class="body">
     <h3><a href="{{$it.URL}}" target="_blank" rel="noopener noreferrer">{{$it.Title}}</a> <span class="host">{{host $it.URL}}</span></h3>
@@ -59,7 +59,7 @@
     <p class="meta">
       {{template "icon" $m.Kind}}{{with length $m}}<span>{{.}}</span>{{end}}
       {{if not $x.Own}}<span>{{$x.Source}}</span>{{end}}{{range $x.Also}}{{template "outlet" .}}{{end}}
-      {{if $x.Outside}}<span class="tag">outside your topics</span>{{else if $x.Topic}}<span>{{$x.Topic}}</span>{{end}}
+      {{if and $x.Outside (not $v.Public)}}<span class="tag">outside your topics</span>{{else if and $x.Topic (not .sorted)}}<span>{{$x.Topic}}</span>{{end}}
       {{if not $it.Time.IsZero}}<time datetime="{{$it.Time.Format "2006-01-02T15:04:05Z07:00"}}">{{ago $it.Time}}</time>{{end}}
       {{if $x.Earlier}}<a href="/news/e/{{$x.Earlier}}">in the list of {{$x.Earlier}}</a>{{end}}
     </p>

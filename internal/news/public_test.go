@@ -85,7 +85,7 @@ func TestPublicList(t *testing.T) {
 	}
 	for _, page := range openPages {
 		body := openPage(t, s, page, false)
-		for _, bad := range []string{"<form", "left-out", "/news/saved", "/news/sources", "/news/settings", "is-saved", "Why ", "progress", "your topics", ">Go<", `data-topic="go"`, "Reading Secret things", "secret failure"} {
+		for _, bad := range []string{"<form", "left-out", "/news/saved", "/news/sources", "/news/settings", "is-saved", "Why ", "progress", "your topics", "golang, compiler", "Rated by", "Reading Secret things", "secret failure"} {
 			if strings.Contains(body, bad) {
 				t.Errorf("/news/%s has %s", page, bad)
 			}

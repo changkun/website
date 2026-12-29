@@ -283,6 +283,8 @@ type editionPage struct {
 	Newest     bool
 	Stale      bool // the settings changed since it was made
 	Kinds      map[string]int
+	Sections   []section
+	Brief      []point // the edition's, with the places that items have in Sections
 }
 
 func (s *Service) latest(weekly bool) http.HandlerFunc {
@@ -322,6 +324,7 @@ func (s *Service) writeEdition(w http.ResponseWriter, id string) {
 // pageOf returns the page of an edition and the view that has it.
 func (s *Service) pageOf(e *edition) (*editionPage, view) {
 	p := &editionPage{edition: e, Kinds: map[string]int{}}
+	p.Sections, p.Brief = s.current().sections(e.Items, e.Brief)
 	ids := s.editions(e.Weekly)
 	i := slices.Index(ids, e.ID)
 	if i > 0 {
