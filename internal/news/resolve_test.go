@@ -5,11 +5,18 @@
 package news
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // hubRulesJSON is a small part of what RSSHub answers, in its own form.
@@ -241,6 +248,46 @@ func TestHubStays(t *testing.T) {
 	}
 	if _, err := f.get(t.Context(), "rsshub:/c", "", ""); err != nil {
 		t.Errorf("within RSSHub: %v", err)
+	}
+}
+
+// crowded counts how many requests it has at a time.
+type crowded struct{ now, most atomic.Int32 }
+
+func (c *crowded) RoundTrip(r *http.Request) (*http.Response, error) {
+	n := c.now.Add(1)
+	defer c.now.Add(-1)
+	for old := c.most.Load(); n > old && !c.most.CompareAndSwap(old, n); old = c.most.Load() {
+	}
+	time.Sleep(20 * time.Millisecond)
+	return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("[]")), Request: r}, nil
+}
+
+// TestHubAtOnce checks that RSSHub gets few requests at a time, whichever
+// sites they are for, and that one that waits gives up with its context.
+func TestHubAtOnce(t *testing.T) {
+	c := &crowded{}
+	f := (&fakeWeb{}).fetcher(true)
+	f.hubClient.Transport = c
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			if _, err := f.get(t.Context(), fmt.Sprintf("rsshub:/site%d/x", i), "", ""); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if n := c.most.Load(); n != hubAtOnce {
+		t.Errorf("%d requests at a time, want %d", n, hubAtOnce)
+	}
+	for range hubAtOnce {
+		f.hubSlots <- struct{}{}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	defer cancel()
+	if _, err := f.get(ctx, "rsshub:/late/x", "", ""); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a request without a place: %v", err)
 	}
 }
 

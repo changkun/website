@@ -29,6 +29,9 @@ const (
 	userAgent = "Mozilla/5.0 (compatible; feed-reader/1.0)"
 	maxBody   = 12 << 20
 	hubScheme = "rsshub:"
+	// hubAtOnce is how many requests RSSHub gets at a time. Many of its routes
+	// open a browser, which takes 200 MB or more on a server that has 2 GB.
+	hubAtOnce = 2
 )
 
 // fetcher gets pages of the web, and feeds of the owner's RSSHub.
@@ -36,6 +39,7 @@ type fetcher struct {
 	client    *http.Client // reaches public addresses only
 	hub       string       // RSSHUB_URL, or ""
 	hubClient *http.Client
+	hubSlots  chan struct{} // a place for each request to RSSHub
 	rules     hubRules
 }
 
@@ -54,6 +58,7 @@ func newFetcher(hub string, local bool) *fetcher {
 		client:    &http.Client{Transport: t, Timeout: 30 * time.Second},
 		hub:       strings.TrimRight(hub, "/"),
 		hubClient: &http.Client{Transport: noProxy(), Timeout: 75 * time.Second, CheckRedirect: sameHost}, // some routes open a browser
+		hubSlots:  make(chan struct{}, hubAtOnce),
 	}
 }
 
@@ -148,6 +153,12 @@ func (f *fetcher) get(ctx context.Context, addr, etag, mod string) (*page, error
 			return nil, errNoHub
 		}
 		client, target = f.hubClient, f.hub+route
+		select {
+		case f.hubSlots <- struct{}{}:
+			defer func() { <-f.hubSlots }()
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {

@@ -71,11 +71,11 @@ const (
 	rankPage
 )
 
-// findTimeout is for one input, findAllTimeout for all of a request. The
-// server gives an answer two minutes.
+// findTimeout is for one input, findAllTimeout for all of a request.
+// Cloudflare, which is in front of the server, gives an answer 100 seconds.
 const (
 	findTimeout    = 80 * time.Second
-	findAllTimeout = 100 * time.Second
+	findAllTimeout = 90 * time.Second
 )
 
 // find works out how to read input: a web address, a handle, an arXiv
