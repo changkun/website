@@ -545,6 +545,11 @@ A page that a site fills by its own choice, such as Bilibili's front page, a
 hot list or a trending page, is refused, and the page says why. A few sites,
 such as Zhihu, answer RSSHub only with a login: put it in `.env.rsshub`, for
 example `ZHIHU_COOKIES=...`, and run `docker compose up -d rsshub`.
+Reddit and 抖音 refuse the server, with or without RSSHub.
+
+RSSHub opens a browser for many of its sites, so the server sends it two
+requests at a time, and `docker-compose.yml` limits its memory to 900 MB. Seven
+sites looked up at once took half a minute.
 
 ### How an item is ranked
 
@@ -585,6 +590,17 @@ $LIBRARY_DIR/news/
 `config.yaml`, `marks.json` and `editions/` exist nowhere else; back them up.
 Pictures are fetched by the server, and a video's player is loaded from its
 site only when the owner presses play.
+
+A daily list takes about 0.4 MB.
+
+### Cost
+
+The first day, with 400 items to rate and both lists to write, cost $0.08 in
+December 2026. A day after it has about 200 new items and one list, which comes
+to about $0.05, most of it for the summary by `LLM_MODEL`. The log has the
+tokens of each request. The key is the one the ideas use, so the news draws on
+the same budget; once that is spent, the topics' words rate the items until
+there is more.
 
 ## Configuration
 
