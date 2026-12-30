@@ -533,9 +533,10 @@ a day and one a week, each with a summary to skim. Everything is set on the
 page; nothing needs a deploy.
 
 A list has its items by topic, in the order that the topics have in Settings,
-with the best item of each first. What belongs to no topic is last, under
-Other. The topics stay beside the list on a wide screen and above it on a
-narrow one, to go from one to another.
+with the best item of each first. The last section is
+[Discovery](#discovery), with what is outside the topics. The topics stay
+beside the list on a wide screen and above it on a narrow one, to go from one
+to another.
 
 ### Who sees what
 
@@ -596,13 +597,29 @@ score = 100 x (weighted mean of relevance, depth, trust, crowd) x freshness x ki
 - Kind: a weight for reading, watching, listening, papers and pictures.
 
 A signal that is unknown is left out of the mean. Some places are kept: for
-things to watch, hear or look at, for items from outside the topics, and for
-sources set to show every post. No source has more than its share. Why, on an
-item, shows its score part by part, and Left out lists what did not make it,
-each with its reason.
+things to watch, hear or look at, for discovery, and for sources set to show
+every post. No source has more than its share. Why, on an item, shows its
+score part by part, and Left out lists what did not make it, each with its
+reason.
 
 What the owner opens is not recorded. More and Less are counted, and from
 three of a kind on, Settings suggests a change, which the owner may apply.
+
+### Discovery
+
+Some places of each list are for what fits none of the topics; Settings says
+how many. Such an item comes from one of two kinds of source:
+
+- One marked Discovery on Sources, or with `discover: true` in `config.yaml`.
+  It may be about anything, so whatever it posts can have a place, except what
+  the model finds empty.
+- Any other source, if the item is deep or among the most voted there.
+
+Relevance does not count for these items. Each source has one of the places at
+most while there are enough others, and one that had a place waits: its items
+count nothing right after, half after three days, and so on, so that the
+places go around. An item of a Discovery source that does fit a topic is under
+that topic, like any other.
 
 ### Data
 

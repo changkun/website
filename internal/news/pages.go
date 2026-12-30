@@ -572,7 +572,7 @@ func (s *Service) findSources(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) addSource(w http.ResponseWriter, r *http.Request) {
-	src := &Source{Name: cut(strings.TrimSpace(r.FormValue("name")), 80), URL: r.FormValue("url"), Kind: r.FormValue("kind"), Site: absolute(nil, r.FormValue("site")), Trust: number(r.FormValue("trust"), defaultTrust), Private: r.FormValue("private") != ""}
+	src := &Source{Name: cut(strings.TrimSpace(r.FormValue("name")), 80), URL: r.FormValue("url"), Kind: r.FormValue("kind"), Site: absolute(nil, r.FormValue("site")), Trust: number(r.FormValue("trust"), defaultTrust), Private: r.FormValue("private") != "", Discover: r.FormValue("discover") != ""}
 	if readers[src.Kind] == nil || !strings.HasPrefix(src.URL, hubScheme+"/") && absolute(nil, src.URL) == "" {
 		s.message(w, http.StatusBadRequest, "Not added", "This is not a source that can be read.")
 		return
@@ -660,6 +660,7 @@ func (s *Service) editSource(w http.ResponseWriter, r *http.Request) {
 		if r.Form.Has("edit") { // the box is not sent when it is empty
 			src.Always = r.Form.Has("always")
 			src.Private = r.Form.Has("private")
+			src.Discover = r.Form.Has("discover")
 		}
 		switch do {
 		case "off":

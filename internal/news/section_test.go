@@ -26,7 +26,7 @@ func TestSections(t *testing.T) {
 			out = append(out, fmt.Sprintf("%s %d%s", s.Name, p.N, p.X.Item.ID))
 		}
 	}
-	if s := strings.Join(out, ", "); s != "Go 1c, Go 2g, Art 3a, Art 4e, Was renamed 5d, Other 6b, Other 7f" {
+	if s := strings.Join(out, ", "); s != "Go 1c, Go 2g, Art 3a, Art 4e, Was renamed 5d, Other 6b, Discovery 7f" {
 		t.Errorf("sections: %s", s)
 	}
 	if s := fmt.Sprint(points); s != "[{one [1 3]} {two [6]} {none []}]" {

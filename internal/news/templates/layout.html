@@ -59,7 +59,7 @@
     <p class="meta">
       {{template "icon" $m.Kind}}{{with length $m}}<span>{{.}}</span>{{end}}
       {{if not $x.Own}}<span>{{$x.Source}}</span>{{end}}{{range $x.Also}}{{template "outlet" .}}{{end}}
-      {{if and $x.Outside (not $v.Public)}}<span class="tag">outside your topics</span>{{else if and $x.Topic (not .sorted)}}<span>{{$x.Topic}}</span>{{end}}
+      {{if and $x.Outside (not .sorted)}}<span class="tag">Discovery</span>{{else if and $x.Topic (not .sorted)}}<span>{{$x.Topic}}</span>{{end}}
       {{if not $it.Time.IsZero}}<time datetime="{{$it.Time.Format "2006-01-02T15:04:05Z07:00"}}">{{ago $it.Time}}</time>{{end}}
       {{if $x.Earlier}}<a href="/news/e/{{$x.Earlier}}">in the list of {{$x.Earlier}}</a>{{end}}
     </p>

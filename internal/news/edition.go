@@ -89,7 +89,7 @@ func (s *Service) dueEditions(c *Config, now time.Time) []job {
 // ranking returns what the edition j is made from. Items of other editions
 // of the same kind are not shown again.
 func (s *Service) ranking(c *Config, j job) ranking {
-	r := ranking{cfg: c, shape: c.Daily, from: j.to.Add(-30 * 24 * time.Hour), to: j.to, shown: map[string]string{}, daily: map[string]string{}}
+	r := ranking{cfg: c, shape: c.Daily, from: j.to.Add(-30 * 24 * time.Hour), to: j.to, shown: map[string]string{}, daily: map[string]string{}, turns: map[string]time.Time{}}
 	if j.weekly {
 		r.shape, r.weekly, r.from = c.Weekly, true, j.to.Add(-7*24*time.Hour)
 	}
@@ -103,6 +103,11 @@ func (s *Service) ranking(c *Config, j job) ranking {
 			for _, x := range e.Items {
 				if weekly == j.weekly {
 					r.shown[x.Item.ID] = id
+					for _, see := range x.Item.Seen {
+						if x.Outside && e.To.After(r.turns[see.Source]) {
+							r.turns[see.Source] = e.To
+						}
+					}
 				} else if j.weekly {
 					r.daily[x.Item.ID] = id
 				}
@@ -315,7 +320,7 @@ func briefByWords(c *Config, items []*scored) []point {
 	for _, t := range c.Topics {
 		add(t.Name, func(x *scored) bool { return !x.Outside && x.Label.Topic == t.ID })
 	}
-	add("Outside your topics", func(x *scored) bool { return x.Outside })
+	add(discovery, func(x *scored) bool { return x.Outside })
 	slices.SortStableFunc(out, func(a, b point) int { return cmp.Compare(a.Items[0], b.Items[0]) })
 	return out
 }

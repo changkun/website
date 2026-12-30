@@ -22,19 +22,27 @@ type placed struct {
 	X *scored
 }
 
-// otherTopics names the section of what belongs to none of the topics.
-const otherTopics = "Other"
+// The sections of what belongs to none of the topics: discovery has the items
+// that are on the list for that reason, otherTopics those of a source whose
+// every post is shown.
+const (
+	otherTopics = "Other"
+	discovery   = "Discovery"
+)
 
 // sections divides the items by topic and returns the summary with the
 // places that they then have. The topics come in the order of the settings,
 // so each is found where it was the day before; after them come topics that
-// were renamed or removed since the list was made, and what belongs to none.
+// were renamed or removed since the list was made, what belongs to none, and
+// discovery.
 // Within a topic the best item is first.
 func (c *Config) sections(items []*scored, brief []point) ([]section, []point) {
 	var out []section
 	for _, x := range items {
 		name := x.Topic
-		if name == "" || x.Outside {
+		if x.Outside {
+			name = discovery
+		} else if name == "" {
 			name = otherTopics
 		}
 		i := slices.IndexFunc(out, func(s section) bool { return s.Name == name })
@@ -45,8 +53,11 @@ func (c *Config) sections(items []*scored, brief []point) ([]section, []point) {
 		out[i].Items = append(out[i].Items, placed{X: x})
 	}
 	order := func(s section) int {
-		if s.Name == otherTopics {
+		switch s.Name {
+		case otherTopics:
 			return len(c.Topics) + 1
+		case discovery:
+			return len(c.Topics) + 2
 		}
 		if i := slices.IndexFunc(c.Topics, func(t *Topic) bool { return t.Name == s.Name }); i >= 0 {
 			return i

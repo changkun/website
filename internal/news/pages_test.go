@@ -199,7 +199,7 @@ func TestSourcePages(t *testing.T) {
 			t.Errorf("the answer has no %s", want)
 		}
 	}
-	add := url.Values{"url": {"https://blog.example/posts.xml"}, "kind": {"feed"}, "name": {"Blog"}, "trust": {"0.9"}, "private": {"on"}, "site": {"javascript:alert(1)"}}
+	add := url.Values{"url": {"https://blog.example/posts.xml"}, "kind": {"feed"}, "name": {"Blog"}, "trust": {"0.9"}, "private": {"on"}, "discover": {"on"}, "site": {"javascript:alert(1)"}}
 	if w := visit(h, "POST", "/news/sources", add, true); w.Code != http.StatusSeeOther {
 		t.Fatalf("adding: %d %s", w.Code, w.Body)
 	}
@@ -212,11 +212,11 @@ func TestSourcePages(t *testing.T) {
 		}
 	}
 	id := sourceID(&Source{Kind: kindFeed, URL: "https://blog.example/posts.xml"})
-	if src := s.current().source(id); src == nil || src.Trust != 0.9 || src.Site != "" || !src.Private {
+	if src := s.current().source(id); src == nil || src.Trust != 0.9 || src.Site != "" || !src.Private || !src.Discover {
 		t.Fatalf("added %+v", src)
 	}
 	visit(h, "POST", "/news/sources/"+id, url.Values{"do": {"off"}, "trust": {"0.3"}, "name": {"New"}, "half_life": {"9"}, "edit": {"1"}, "always": {"on"}}, true)
-	if src := s.current().source(id); !src.Off || !src.Always || src.Private || src.Trust != 0.3 || src.Name != "New" || src.HalfLife != 9 {
+	if src := s.current().source(id); !src.Off || !src.Always || src.Private || src.Discover || src.Trust != 0.3 || src.Name != "New" || src.HalfLife != 9 {
 		t.Errorf("edited %+v", src)
 	}
 	visit(h, "POST", "/news/sources/"+id, url.Values{"trust": {"0.4"}}, true) // the slider alone

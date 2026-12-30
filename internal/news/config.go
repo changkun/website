@@ -40,7 +40,7 @@ type Edition struct {
 	Day       string `yaml:"day,omitempty"` // weekly: the day it is made, such as sunday
 	Size      int    `yaml:"size"`
 	PerSource int    `yaml:"per_source"` // the most items one source may have
-	Outside   int    `yaml:"outside"`    // places for items from outside the topics
+	Outside   int    `yaml:"outside"`    // places for discovery: items from outside the topics
 	Media     int    `yaml:"media"`      // places for things to watch, listen to or look at, so that text cannot take them all
 }
 
@@ -98,7 +98,8 @@ type Source struct {
 	HalfLife int     `yaml:"half_life,omitempty"` // days until an item counts half; 0 goes by how often the source posts
 	Always   bool    `yaml:"always,omitempty"`    // every post is wanted, whatever its topic
 	Off      bool    `yaml:"off,omitempty"`
-	Private  bool    `yaml:"private,omitempty"` // its items are shown to the owner only
+	Private  bool    `yaml:"private,omitempty"`  // its items are shown to the owner only
+	Discover bool    `yaml:"discover,omitempty"` // its items may have a place for discovery, whatever they are about
 }
 
 const defaultTrust = 0.7
@@ -133,8 +134,8 @@ func defaultConfig() *Config {
 	c := &Config{
 		Timezone: "Europe/Berlin",
 		Language: "en",
-		Daily:    Edition{At: "06:30", Size: 20, PerSource: 4, Outside: 2, Media: 3},
-		Weekly:   Edition{Day: "sunday", Size: 15, PerSource: 4, Outside: 1, Media: 3},
+		Daily:    Edition{At: "06:30", Size: 24, PerSource: 4, Outside: 6, Media: 3},
+		Weekly:   Edition{Day: "sunday", Size: 18, PerSource: 4, Outside: 4, Media: 3},
 		Weights:  Weights{Relevance: 50, Depth: 25, Trust: 15, Crowd: 10},
 		Kinds:    Kinds{1, 1, 1, 1, 1},
 		Topics: []*Topic{
@@ -161,6 +162,10 @@ func defaultConfig() *Config {
 			{Name: "少数派", Kind: kindFeed, URL: "https://sspai.com/feed", Site: "https://sspai.com/", Trust: 0.6},
 			{Name: "阮一峰的网络日志", Kind: kindFeed, URL: "https://www.ruanyifeng.com/blog/atom.xml", Site: "https://www.ruanyifeng.com/blog/", Trust: 0.7},
 			{Name: "Solidot", Kind: kindFeed, URL: "https://www.solidot.org/index.rss", Site: "https://www.solidot.org/", Trust: 0.6},
+			{Name: "Aeon", Kind: kindFeed, URL: "https://aeon.co/feed.rss", Site: "https://aeon.co/", Trust: 0.8, Discover: true},
+			{Name: "Atlas Obscura", Kind: kindFeed, URL: "https://www.atlasobscura.com/feeds/latest", Site: "https://www.atlasobscura.com/", Trust: 0.6, Discover: true},
+			{Name: "The Public Domain Review", Kind: kindFeed, URL: "https://publicdomainreview.org/rss.xml", Site: "https://publicdomainreview.org/", Trust: 0.8, Discover: true},
+			{Name: "Knowable Magazine", Kind: kindFeed, URL: "https://knowablemagazine.org/rss", Site: "https://knowablemagazine.org/", Trust: 0.8, Discover: true},
 		},
 	}
 	for _, s := range c.Sources {
@@ -210,8 +215,8 @@ func (c *Config) check() error {
 		return fmt.Errorf("weekly.day: %q is not a day such as sunday", c.Weekly.Day)
 	}
 	for name, e := range map[string]Edition{"daily": c.Daily, "weekly": c.Weekly} {
-		if e.Size < 1 || e.Size > 60 || e.PerSource < 1 || e.PerSource > 60 || e.Outside < 0 || e.Outside > 10 || e.Media < 0 || e.Media > 20 {
-			return fmt.Errorf("%s: size and per_source go from 1 to 60, outside from 0 to 10, media from 0 to 20", name)
+		if e.Size < 1 || e.Size > 60 || e.PerSource < 1 || e.PerSource > 60 || e.Outside < 0 || e.Outside > 20 || e.Media < 0 || e.Media > 20 {
+			return fmt.Errorf("%s: size and per_source go from 1 to 60, outside and media from 0 to 20", name)
 		}
 	}
 	w := c.Weights

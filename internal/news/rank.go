@@ -33,11 +33,13 @@ type scored struct {
 	Fresh   float64  `json:"fresh"`             // what age leaves of it, 0 to 1
 	Kind    float64  `json:"kind"`              // what its kind counts, 0 to 1
 	Always  bool     `json:"always,omitempty"`  // its source's posts are all wanted
-	Outside bool     `json:"outside,omitempty"` // here to show something else
+	Outside bool     `json:"outside,omitempty"` // here for discovery
 	Reason  string   `json:"reason,omitempty"`  // why it was left out
 	Earlier string   `json:"earlier,omitempty"` // weekly: the daily edition that had it
 	from    string   // the source's id
 	at      time.Time
+	wide    bool    // one of its sources is read for discovery
+	pull    float64 // outside the topics: what decides who gets a place
 }
 
 // outlet is a source's page about an item, such as a discussion.
@@ -68,9 +70,10 @@ type ranking struct {
 	weekly bool
 	from   time.Time // the oldest item considered
 	to     time.Time
-	shown  map[string]string // items of earlier editions, and which
-	daily  map[string]string // weekly: items the daily editions had
-	drafts []*Topic          // a preview: topics the model has not rated by yet
+	shown  map[string]string    // items of earlier editions, and which
+	daily  map[string]string    // weekly: items the daily editions had
+	turns  map[string]time.Time // when a source last had a place for discovery
+	drafts []*Topic             // a preview: topics the model has not rated by yet
 }
 
 // leastKept is the lowest score with which an item may take a place that is
@@ -107,6 +110,8 @@ func rank(r ranking, items []*item, states map[string]*sourceState) (picked, dro
 			x.Reason = x.Topic + " counts too little"
 		default:
 			x.Reason = "outside your topics"
+			_, x.pull = x.free()
+			x.pull *= r.rested(x.from)
 			outside = append(outside, x)
 			continue
 		}
@@ -116,7 +121,7 @@ func rank(r ranking, items []*item, states map[string]*sourceState) (picked, dro
 		return cmp.Or(cmp.Compare(b.Score, a.Score), b.at.Compare(a.at), cmp.Compare(a.Item.ID, b.Item.ID))
 	}
 	slices.SortFunc(inside, byScore)
-	slices.SortFunc(outside, byScore)
+	slices.SortFunc(outside, func(a, b *scored) int { return cmp.Or(cmp.Compare(b.pull, a.pull), byScore(a, b)) })
 
 	// The places that are kept are given first, then the best of the rest
 	// take what is left.
@@ -144,7 +149,11 @@ func rank(r ranking, items []*item, states map[string]*sourceState) (picked, dro
 	before := len(in)
 	take(inside, media, func(x *scored) bool { return watch(x) && used[x.from] == 0 })
 	take(inside, media-(len(in)-before), watch)
-	take(outside, min(r.shape.Outside, r.shape.Size-len(in)-1), worthALook)
+	// The same for discovery, or a forum with many votes would have it all.
+	room := min(r.shape.Outside, r.shape.Size-len(in)-1)
+	before = len(in)
+	take(outside, room, func(x *scored) bool { return worthALook(x) && used[x.from] == 0 })
+	take(outside, room-(len(in)-before), worthALook)
 	take(inside, r.shape.Size-len(in), func(*scored) bool { return true })
 
 	for _, x := range inside {
@@ -162,6 +171,7 @@ func rank(r ranking, items []*item, states map[string]*sourceState) (picked, dro
 	for _, x := range outside {
 		if in[x] {
 			x.Outside, x.Reason = true, ""
+			x.Parts, x.Score = x.free()
 			picked = append(picked, x)
 			continue
 		}
@@ -178,13 +188,21 @@ func (x *scored) media() bool {
 }
 
 // worthALook reports whether an item from outside the topics may take one of
-// the places kept for them: it is deep or, if that is unknown, many people
-// voted for it.
+// the places for discovery: it is deep or, if that is unknown, many people
+// voted for it. Of a source that is read for discovery anything will do but
+// what the model finds empty.
 func worthALook(x *scored) bool {
+	least := 0.6
+	if x.wide {
+		least = 0.2
+	}
 	for _, p := range x.Parts {
 		if p.Name == "depth" {
-			return p.Value >= 0.6
+			return p.Value >= least
 		}
+	}
+	if x.wide {
+		return true
 	}
 	for _, p := range x.Parts {
 		if p.Name == "crowd" {
@@ -192,6 +210,41 @@ func worthALook(x *scored) bool {
 		}
 	}
 	return false
+}
+
+// free returns the parts of x and its score without relevance. What is from
+// outside the topics fits none of them, so that says nothing about it.
+func (x *scored) free() ([]part, float64) {
+	var out []part
+	var sum, all float64
+	for _, p := range x.Parts {
+		if p.Name != "relevance" {
+			out = append(out, p)
+			sum += p.Value * p.Weight
+			all += p.Weight
+		}
+	}
+	if all == 0 {
+		all = 1
+	}
+	for i := range out {
+		out[i].Weight /= all
+	}
+	return out, 100 * sum / all * x.Fresh * x.Kind
+}
+
+// restFor is in how many days a source has half its pull back after it had a
+// place for discovery.
+const restFor = 3
+
+// rested is what counts of a source's items for discovery, from 0 to 1.
+// Right after it had a place that is nothing, so others have their turn.
+func (r ranking) rested(source string) float64 {
+	last, ok := r.turns[source]
+	if !ok {
+		return 1
+	}
+	return 1 - math.Pow(0.5, max(0, r.to.Sub(last).Hours()/24)/restFor)
 }
 
 // score rates an item. A signal that is unknown is left out of the sum
@@ -207,7 +260,7 @@ func (r ranking) score(it *item, crowd float64, states map[string]*sourceState) 
 		if src == nil || s.Trust > src.Trust {
 			src = s
 		}
-		x.Always = x.Always || s.Always
+		x.Always, x.wide = x.Always || s.Always, x.wide || s.Discover
 		if see.Discuss != "" || see.Points > 0 {
 			x.Also = append(x.Also, outlet{s.Name, see.Discuss, see.Points})
 		}
@@ -223,6 +276,11 @@ func (r ranking) score(it *item, crowd float64, states map[string]*sourceState) 
 		x.Label = *it.Label
 	} else {
 		x.Label = labelByWords(r.cfg.Topics, r.cfg.asked(), it)
+		if x.wide && x.Label.Relevance < titleWord {
+			// These sources write about anything, and a word in passing does
+			// not make a piece on birds one on compilers.
+			x.Label.Topic, x.Label.Relevance = "", 0
+		}
 	}
 	weight := 0.0
 	if t := r.cfg.topic(x.Label.Topic); t != nil {
@@ -343,6 +401,9 @@ func hasWord(text, word string) bool {
 	}
 }
 
+// titleWord is how well an item fits a topic that has a word of its title.
+const titleWord = 0.65
+
 // labelByWords rates an item without a model, by the words of the topics.
 // It cannot tell how deep an item is, and says so.
 func labelByWords(topics []*Topic, asked string, it *item) label {
@@ -353,7 +414,7 @@ func labelByWords(topics []*Topic, asked string, it *item) label {
 		for _, w := range strings.FieldsFunc(strings.ToLower(t.Name+","+t.About), func(r rune) bool { return strings.ContainsRune(",，、;；\n", r) }) {
 			switch w = strings.TrimSpace(w); {
 			case hasWord(title, w):
-				miss *= 0.35
+				miss *= 1 - titleWord
 			case hasWord(text, w):
 				miss *= 0.65
 			}

@@ -93,6 +93,27 @@ func newsWeb() *fakeWeb {
 	}}
 }
 
+// TestTurns checks that a source which had a place for discovery is known to
+// have had it, from the lists of the same kind, and only that source.
+func TestTurns(t *testing.T) {
+	s := testService(t, &fakeWeb{}, rankConfig())
+	place := func(id string, weekly bool, days, source int, outside bool) {
+		x := &scored{Item: item{ID: id, Seen: []sighting{{Source: s.cfg.Sources[source].ID}}}, Outside: outside}
+		s.save("editions/"+id+".json", &edition{ID: id, Weekly: weekly, To: testNow.AddDate(0, 0, -days), Items: []*scored{x}})
+	}
+	place("2026-12-25", false, 4, 0, true)
+	place("2026-12-27", false, 2, 0, true)
+	place("2026-12-28", false, 1, 1, false)
+	place("2026-W51", true, 7, 2, true)
+	r := s.ranking(s.cfg, job{id: "2026-12-29", to: testNow})
+	if len(r.turns) != 1 || !r.turns[s.cfg.Sources[0].ID].Equal(testNow.AddDate(0, 0, -2)) {
+		t.Errorf("turns: %v", r.turns)
+	}
+	if got := r.rested(s.cfg.Sources[0].ID); got < 0.37 || got > 0.38 || r.rested(s.cfg.Sources[1].ID) != 1 {
+		t.Errorf("rested after two days: %f", got)
+	}
+}
+
 // TestNextRead checks when a source is read again: in an hour, also while its
 // site has trouble, later and later if it is gone, and seldom if it is quiet.
 func TestNextRead(t *testing.T) {

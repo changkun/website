@@ -1,6 +1,6 @@
 {{define "content"}}{{$lists := .Data.Lists}}
 <div class="page">
-<div class="head"><h1>Sources</h1><p class="muted">Each is read by date, once an hour, or twice a day after two months without a post. A site’s own ranking is never used. Anyone can read the lists at /news/; the items of a source marked Private are there only when you are logged in.</p></div>
+<div class="head"><h1>Sources</h1><p class="muted">Each is read by date, once an hour, or twice a day after two months without a post. A site’s own ranking is never used. Anyone can read the lists at /news/; the items of a source marked Private are there only when you are logged in. A source marked Discovery can have an item on the list whatever it is about.</p></div>
 {{template "find" ""}}
 {{if not .Data.Hub}}<p class="note">RSSHub is not connected. Sites that have no feed, such as Bilibili, Weibo and Zhihu, need it: set RSSHUB_URL.</p>{{end}}
 <ul class="sources">
@@ -16,6 +16,7 @@
     </div>
     <div class="set">
       <label class="trust">Trust <input type="range" name="trust" min="0" max="1" step="0.1" value="{{num .Trust}}" data-auto><output>{{num .Trust}}</output></label>
+      <label class="check" title="Its items can be on the list whatever they are about, in the places kept for discovery"><input type="checkbox" name="discover"{{if .Discover}} checked{{end}} data-auto> Discovery<output></output></label>
       <label class="check" title="Its items are shown only when you are logged in"><input type="checkbox" name="private"{{if .Private}} checked{{end}} data-auto> Private<output></output></label>
     </div>
     <details>

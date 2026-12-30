@@ -138,6 +138,63 @@ func TestRank(t *testing.T) {
 		}
 	})
 
+	t.Run("discovery", func(t *testing.T) {
+		c := rankConfig()
+		c.Daily.Size, c.Daily.Outside = 8, 3
+		c.Sources = append(c.Sources, &Source{Name: "d", URL: "https://d.example/feed", Kind: kindFeed, Trust: 0.5})
+		c.check()
+		c.Sources[1].Discover, c.Sources[2].Discover = true, true
+		byWords := func(id string, n int, title string) *item {
+			it := thing(c, id, n, "", 0, 0, 1)
+			it.Label, it.Title = nil, title
+			return it
+		}
+		items := []*item{
+			thing(c, "in1", 0, "go", 1, 0.9, 1), thing(c, "in2", 1, "go", 1, 0.9, 1),
+			thing(c, "b1", 1, "", 0, 0.9, 1), thing(c, "b2", 1, "art", 0.2, 0.8, 1), // fits a topic too little
+			thing(c, "c1", 2, "", 0, 0.3, 1), thing(c, "ad", 2, "", 0, 0.1, 1),
+			thing(c, "d1", 3, "", 0, 0.5, 1), thing(c, "d2", 3, "", 0, 0.7, 1),
+		}
+		picked, dropped := rank(daily(c), items, nil)
+		if got := ids(picked); got != "in1 in2 b1 d2 c1" {
+			t.Errorf("one of each source, the best first: %q", got)
+		}
+		for _, x := range picked {
+			sum, all := 0.0, 0.0
+			for _, p := range x.Parts {
+				sum, all = sum+p.Value*p.Weight, all+p.Weight
+				if x.Outside && p.Name == "relevance" {
+					t.Errorf("%s: relevance counts for discovery", x.Item.ID)
+				}
+			}
+			if d := x.Score - 100*sum*x.Fresh; d > 0.001 || d < -0.001 || all < 0.999 || all > 1.001 {
+				t.Errorf("%s: the score %f is not the sum of %+v", x.Item.ID, x.Score, x.Parts)
+			}
+		}
+		for id, want := range map[string]string{"b2": "outside your topics", "ad": "outside your topics", "d1": "outside your topics"} {
+			if got := reasonOf(dropped, id); got != want {
+				t.Errorf("%s: %q, want %q", id, got, want)
+			}
+		}
+
+		// b had a place yesterday, so it waits behind the others.
+		r := daily(c)
+		r.turns = map[string]time.Time{c.Sources[1].ID: testNow.Add(-24 * time.Hour)}
+		if picked, _ := rank(r, items, nil); ids(picked) != "in1 in2 d2 c1 b1" {
+			t.Errorf("a source that had its turn: %q", ids(picked))
+		}
+
+		// Without a model a source for discovery needs no votes, and only a
+		// word in the title makes its item one of a topic.
+		passing, title := byWords("passing", 1, "Birds of the north"), byWords("title", 2, "A compiler from 1957")
+		passing.Text = "They sing like a compiler."
+		other := byWords("other", 0, "Fish of the south")
+		picked, dropped = rank(daily(c), []*item{passing, title, other}, nil)
+		if ids(picked) != "title passing" || picked[0].Outside || !picked[1].Outside || reasonOf(dropped, "other") != "outside your topics" {
+			t.Errorf("by words: %q, %+v", ids(picked), dropped)
+		}
+	})
+
 	t.Run("the weights decide", func(t *testing.T) {
 		c := rankConfig()
 		items := []*item{thing(c, "fits", 0, "go", 1, 0.3, 1), thing(c, "deep", 1, "go", 0.4, 1, 1)}

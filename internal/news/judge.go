@@ -297,6 +297,9 @@ func (m *model) brief(ctx context.Context, c *Config, weekly bool, items []*scor
 	qs := make([]question, len(items))
 	for i, x := range items {
 		qs[i] = question{N: i + 1, Title: x.Item.Title, Source: x.Source, Kind: x.Item.Media.Kind, Topic: x.Topic, Text: cmp.Or(x.Label.Line, cut(x.Item.Text, 300))}
+		if x.Outside { // it may touch a topic
+			qs[i].Topic = ""
+		}
 	}
 	var reply struct {
 		Points []point `json:"points"`
