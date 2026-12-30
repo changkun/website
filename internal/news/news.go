@@ -305,7 +305,7 @@ func (s *Service) fetchOne(ctx context.Context, src *Source) {
 		slices.SortStableFunc(es, func(a, b entry) int { return b.Time.Compare(a.Time) })
 		es = es[:min(len(es), 300)]
 		st.Items, st.Listed = len(es), now
-		st.Every, st.Last = pace(es)
+		st.Every, st.Last = pace(es, now)
 		found := *src
 		found.Kind = kind
 		s.add(&found, es, first, now)
@@ -371,8 +371,11 @@ func (s *Service) settleSource(ctx context.Context, src *Source) error {
 
 // pace is the median time between a source's posts, in days, and the time
 // of its newest. Posts with a date and no time come many at once, so the mean
-// is used for them; a feed of one date is taken to hold a day of them.
-func pace(es []entry) (days float64, last time.Time) {
+// is used for them; a feed of one date is taken to hold a day of them. A
+// source that posted many at once and little since, as a conference does with
+// its talks, posts rarely: what the newer half of its posts took up to now is
+// the least it can be.
+func pace(es []entry, now time.Time) (days float64, last time.Time) {
 	var at []time.Time
 	for _, e := range es {
 		if !e.Time.IsZero() {
@@ -384,6 +387,8 @@ func pace(es []entry) (days float64, last time.Time) {
 	}
 	slices.SortFunc(at, func(a, b time.Time) int { return b.Compare(a) })
 	n, oldest := len(at), at[len(at)-1]
+	// What the newer half took, up to now.
+	half := now.Sub(at[n/2]).Hours() / 24 / float64(n/2+1)
 	at = at[:min(n, 40)]
 	var gaps []float64
 	for i := 1; i < len(at); i++ {
@@ -400,7 +405,7 @@ func pace(es []entry) (days float64, last time.Time) {
 	if days == 0 {
 		days = 1 / float64(n)
 	}
-	return days, at[0]
+	return max(days, half), at[0]
 }
 
 // Handler serves the pages. Without a service it says that there is none.

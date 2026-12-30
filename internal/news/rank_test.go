@@ -221,18 +221,25 @@ func TestPace(t *testing.T) {
 		day = append(day, entry{Time: testNow})
 		spread = append(spread, entry{Time: testNow.AddDate(0, 0, -7*i)})
 	}
-	if d, _ := pace(day); d != 1.0/50 {
+	if d, _ := pace(day, testNow); d != 1.0/50 {
 		t.Errorf("50 on one day: one in %f days", d)
 	}
 	var dates []entry // ten a day, dated without a time
 	for i := range 50 {
 		dates = append(dates, entry{Time: testNow.AddDate(0, 0, -i/10)})
 	}
-	if d, _ := pace(dates); d != 4.0/49 {
+	if d, _ := pace(dates, testNow); d != 4.0/49 {
 		t.Errorf("ten a day: one in %f days", d)
 	}
-	if d, last := pace(spread); d != 7 || !last.Equal(testNow) {
+	if d, last := pace(spread, testNow); d != 7 || !last.Equal(testNow) {
 		t.Errorf("weekly: %f, %v", d, last)
+	}
+	var talks []entry
+	for i := range 15 {
+		talks = append(talks, entry{Time: testNow.AddDate(0, 0, -80).Add(-time.Duration(i) * time.Minute)})
+	}
+	if d, _ := pace(talks, testNow); d < 10 || d > 10.1 {
+		t.Errorf("the talks of a conference, all of one day 80 days ago: one in %f days", d)
 	}
 	if got := halfLife(&Source{}, &sourceState{Every: 30}); got != 14 {
 		t.Errorf("half-life of a monthly source = %f", got)
