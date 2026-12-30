@@ -316,8 +316,11 @@ textarea.file { font: 13px/20px var(--mono); min-height: 60vh; }
   .item[data-kind=audio] .thumb { width: 72px; }
   .thumb .play { width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 6px; }
   .acts button, .pager a, .pager button.link { line-height: 36px; }
-  .source form { grid-template-columns: 1fr; }
-  .trust input { flex: 1; }
+  .source form { grid-template-columns: minmax(0, 1fr); }
+  .source .set { gap: 8px 14px; }
+  .trust { flex: 1; min-width: 0; }
+  .option .trust { flex-basis: 100%; }
+  .trust input { flex: 1; min-width: 40px; width: 0; }
   .slide { grid-template-columns: 1fr 36px; }
   .slide span { grid-column: 1 / -1; }
   .topic .weight input { width: 96px; }
@@ -335,7 +338,7 @@ textarea.file { font: 13px/20px var(--mono); min-height: 60vh; }
   .lists td:nth-child(3)::before { content: 'Items'; }
   .lists td:nth-child(4)::before { content: 'At most from one source'; }
   .lists td:nth-child(5)::before { content: 'Kept for media'; }
-  .lists td:nth-child(6)::before { content: 'Kept for outside the topics'; }
+  .lists td:nth-child(6)::before { content: 'Kept for discovery, outside the topics'; }
   .lists input, .lists select { width: 100% !important; font-size: 16px; }
   input, select, textarea { font-size: 16px; }
   .keys { display: none; }
