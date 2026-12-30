@@ -295,6 +295,31 @@ func TestInlineSVG(t *testing.T) {
 	}
 }
 
+// TestInlineSVGScene checks that a scene keeps its background and its mark
+// on a page, and that only the mark on the root makes a scene.
+func TestInlineSVGScene(t *testing.T) {
+	const body = `<rect width="560" height="300" fill="white"/><g data-scene="true"><circle r="5"/></g></svg>`
+	for _, tt := range []struct {
+		root  string
+		scene bool
+	}{
+		{`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" data-scene="true">`, true},
+		{`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" data-scene="yes">`, false},
+		{`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300">`, false},
+	} {
+		got, err := InlineSVG([]byte(tt.root+body), "svg1-", `a > data-scene="true" b`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if IsScene(got) != tt.scene || strings.Contains(string(got), `fill="white"`) != tt.scene {
+			t.Errorf("%s: a scene with its background, want %v:\n%s", tt.root, tt.scene, got)
+		}
+		if strings.Contains(string(got), "<g data-scene") {
+			t.Errorf("the mark is kept below the root:\n%s", got)
+		}
+	}
+}
+
 const hostileSVGForInline = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5" onclick="alert(1)"/></svg>`
 
 // xmlText is s as a drawing's attribute writes it.

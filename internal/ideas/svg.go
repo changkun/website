@@ -145,12 +145,46 @@ func (n *svgNode) setAttr(name, value string) {
 	n.attrs = append(n.attrs, svgAttr{name, value})
 }
 
+// sceneAttr marks the root of a scene: a drawing with a background and
+// colours of its own, which the site shows as it is in either theme.
+const sceneAttr = "data-scene"
+
+// isScene reports whether the drawing root is marked as a scene.
+func isScene(root *svgNode) bool {
+	v, _ := root.attr(sceneAttr)
+	return v == "true"
+}
+
+// IsScene reports whether drawing, as InlineSVG or the pipeline wrote it,
+// is a scene.
+func IsScene(drawing []byte) bool {
+	// The first ">" ends the root's tag: within a value it is escaped, as
+	// quotation marks are, so no value can spell the mark.
+	tag, _, _ := bytes.Cut(drawing, []byte(">"))
+	return bytes.Contains(tag, []byte(" "+sceneAttr+`="true"`))
+}
+
+// sanitizeDrawing is sanitizeSVG for a drawing as the model wrote it,
+// marked as a scene if the plan asked for one, and only then.
+func sanitizeDrawing(src []byte, scene bool) ([]byte, error) {
+	root, err := readSVG(src)
+	if err != nil {
+		return nil, err
+	}
+	root.attrs = slices.DeleteFunc(root.attrs, func(a svgAttr) bool { return a.name == sceneAttr })
+	if scene {
+		root.setAttr(sceneAttr, "true")
+	}
+	return sanitizeSVG(root.bytes())
+}
+
 // sanitizeSVG returns src written out again from the whitelist, or an
 // error if src is not a drawing fit to publish: not well-formed, too large,
 // without a usable viewBox, or carrying script, embedded documents,
 // animation, event handlers, or references outside itself. The drawing it
 // returns has the width and height of its viewBox, its text in the site's
-// font stacks, and no background rectangle, so it sits on either theme.
+// font stacks, and, unless it is a scene, no background rectangle, so it
+// sits on either theme.
 func sanitizeSVG(src []byte) ([]byte, error) {
 	root, err := parseSVG(src)
 	if err != nil {
@@ -223,8 +257,24 @@ func dropSans(n *svgNode) {
 	}
 }
 
-// parseSVG parses src into the tree of what a drawing keeps.
+// parseSVG parses src into the tree of a drawing fit to publish.
 func parseSVG(src []byte) (*svgNode, error) {
+	root, err := readSVG(src)
+	if err != nil {
+		return nil, err
+	}
+	if err := fitRoot(root); err != nil {
+		return nil, err
+	}
+	setFonts(root, true)
+	if !isScene(root) {
+		dropBackground(root)
+	}
+	return root, nil
+}
+
+// readSVG parses src into the tree of what a drawing keeps.
+func readSVG(src []byte) (*svgNode, error) {
 	if len(src) > maxSVGBytes {
 		return nil, fmt.Errorf("the drawing is %d bytes, more than %d", len(src), maxSVGBytes)
 	}
@@ -281,6 +331,11 @@ func parseSVG(src []byte) (*svgNode, error) {
 			n := &svgNode{name: name, attrs: attrs}
 			if root == nil {
 				root = n
+				if slices.ContainsFunc(t.Attr, func(a xml.Attr) bool {
+					return a.Name.Space == "" && a.Name.Local == sceneAttr && a.Value == "true"
+				}) {
+					root.setAttr(sceneAttr, "true")
+				}
 			} else {
 				top := stack[len(stack)-1]
 				top.children = append(top.children, n)
@@ -314,11 +369,6 @@ func parseSVG(src []byte) (*svgNode, error) {
 	if root == nil || !closed {
 		return nil, errors.New("the drawing has no complete <svg> element")
 	}
-	if err := fitRoot(root); err != nil {
-		return nil, err
-	}
-	setFonts(root, true)
-	dropBackground(root)
 	return root, nil
 }
 
