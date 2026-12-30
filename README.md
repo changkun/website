@@ -261,8 +261,12 @@ translation, the figures' texts included.
 ### Figures
 
 After the deep dive is written, `LLM_MODEL` plans zero to three figures for
-it, most often none. A figure is one of three kinds:
+it, most often none. A figure is one of four kinds:
 
+- A scene, drawn by the model as SVG: a real object or place in which the
+  idea can be seen at work, with a background, one light direction, shadows
+  and its subject's own colors. The plan considers it before a diagram. A
+  measured number written in a scene is checked as a chart's is.
 - A diagram, drawn by the model as SVG: a concept, a flow, a construction,
   the plot of a function, or a chart. A chart shows only numbers written in
   the idea, its linked pages or the deep dive, and names its source; the
@@ -273,7 +277,7 @@ it, most often none. A figure is one of three kinds:
   ([below](#figures-that-move)).
 - A photo, made by OpenAI's Image API (`gpt-image-2.6-flare`, 1536×1024,
   medium quality, WebP), with no text in it and a caption that says it is
-  generated. Without `OPENAI_API_KEY` the plan offers diagrams only.
+  generated. Without `OPENAI_API_KEY` the plan offers no photos.
 
 Each drawing is parsed as XML and rewritten from a whitelist of SVG elements
 and attributes: shapes, text, gradients, markers, clip paths and masks.
@@ -286,10 +290,12 @@ and shown to the model once, which corrects overlapping, clipped or small
 text and anything that does not match the caption; the correction goes
 through the same check.
 
-A diagram is committed as `fig-1.en.svg` and `fig-1.zh.svg`, the second with
+A drawing is committed as `fig-1.en.svg` and `fig-1.zh.svg`, the second with
 its labels translated; a photo as `fig-1.webp` for both languages. Each goes
 in after the paragraph the plan names, with its caption as the image's title.
-On the dark theme the drawings are inverted.
+On the dark theme the drawings are inverted, except scenes: the pipeline
+marks the root of a scene `data-scene="true"`, keeps its background, and the
+page shows it as it is on both themes.
 
 `LLM_TITLE_MODEL` translates the captions, descriptions and labels in one
 call, given each figure's brief: a label is the text of one `<text>`
@@ -658,7 +664,7 @@ default.
 | `ZOTERO_API_URL` | `https://api.zotero.org` | Zotero Web API root |
 | `RSSHUB_URL` | | RSSHub, which reads sites without feeds for `/news/`. `docker-compose.yml` runs one and sets it. Unset leaves those sites out |
 | `AUDIO_DIR` | `/data/audio` | Holds the audio of the blog's pages, served at `/blog/audio/` |
-| `OPENAI_API_KEY` | | OpenAI key. It speaks the blog's pages and makes the photos among the deep dives' figures. Unset makes no audio, and the figures are diagrams only |
+| `OPENAI_API_KEY` | | OpenAI key. It speaks the blog's pages and makes the photos among the deep dives' figures. Unset makes no audio and no photos |
 | `LIBRARY_DEV_OWNER` | | `1` makes requests from this machine the owner, for local runs |
 
 ## License
