@@ -131,6 +131,7 @@
   }
   if (topics) {
     addEventListener('scroll', marked, { passive: true });
+    addEventListener('hashchange', marked); // at the end of the page a chosen topic may scroll nothing
     new ResizeObserver(measure).observe(topics);
   }
 
