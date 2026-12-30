@@ -93,7 +93,11 @@ header.site {
 header nav { display: flex; gap: 20px; }
 header nav a { color: var(--text-secondary); }
 header nav a:hover { color: var(--text); }
-header nav a[aria-current] { color: var(--text); font-weight: 600; }
+header nav a[aria-current] { color: var(--text); }
+/* What is chosen is drawn heavier and is not set bolder: bold letters are
+   wider, and would move what is beside and below them. */
+header nav a[aria-current], .topics a[aria-current], .acts button[aria-pressed=true] { -webkit-text-stroke: .4px; }
+.topics .n { -webkit-text-stroke: 0; }
 .theme-toggle {
   flex: none; width: 36px; height: 36px; padding: 0;
   background: none; border-radius: 8px; color: var(--text-secondary);
@@ -144,14 +148,14 @@ main { padding: 0 clamp(16px, 3vw, 40px) 64px; }
 }
 .topics a { flex: none; line-height: 32px; color: var(--text-secondary); box-shadow: inset 0 -2px transparent; }
 .topics a:hover { color: var(--text); text-decoration: none; }
-.topics a[aria-current] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px var(--navy); }
+.topics a[aria-current] { color: var(--text); box-shadow: inset 0 -2px var(--navy); }
 .topics .n, .topic-list h2 .n { font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 html:has(.topics) { scroll-padding-top: calc(68px + var(--topics, 41px)); } /* news.js measures the row */
 .topic-list h2 { margin: 0; padding: 28px 0 0; font-size: 19px; line-height: 26px; }
 .topic-list h2 .n { font-size: 13px; }
 @media (min-width: 1340px) {
   .topics {
-    position: fixed; top: 101px; left: calc(50% - 430px - 220px); width: 196px; max-height: calc(100vh - 120px);
+    position: fixed; top: 101px; left: calc(50% - 430px - 224px); width: 204px; max-height: calc(100vh - 120px);
     flex-flow: column; margin: 0; padding: 0; border: 0; overflow: hidden auto;
   }
   .topics a { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; line-height: 20px; box-shadow: none; }
@@ -175,7 +179,7 @@ html:has(.topics) { scroll-padding-top: calc(68px + var(--topics, 41px)); } /* n
 .tag { padding: 0 6px; border-radius: 4px; background: var(--tint-strong); color: var(--navy); }
 .ti { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; vertical-align: -3px; color: var(--text-secondary); }
 .acts { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 13px; }
-.acts button[aria-pressed=true] { color: var(--navy); font-weight: 600; }
+.acts button[aria-pressed=true] { color: var(--navy); }
 .item audio { display: block; width: 100%; max-width: 480px; height: 40px; margin: 8px 0; }
 .reasons { margin-top: 8px; font-size: 13px; }
 .reasons th { text-align: left; font-weight: 400; padding-right: 12px; }
