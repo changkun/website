@@ -278,12 +278,13 @@ func (c *llmClient) planFigures(ctx context.Context, lang, title, enriched, deep
 }
 
 // drawFigure asks the capable model to draw figure, a figure of the plan
-// as JSON, with its labels in lang, and returns its reply.
-func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive string, moves bool) (string, error) {
+// as JSON and of the given kind, with its labels in lang, and returns its
+// reply.
+func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive, kind string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, drawTimeout)
 	defer cancel()
 
-	system, err := renderPrompt(promptFigureDraw, drawData{Language: languageName(lang), Width: reviewWidth, Motion: moves})
+	system, err := renderPrompt(promptFigureDraw, drawDataFor(lang, kind))
 	if err != nil {
 		return "", err
 	}
@@ -298,11 +299,11 @@ func (c *llmClient) drawFigure(ctx context.Context, lang, figure, deepDive strin
 // PNG, and returns its reply: OK, or the drawing corrected. It fails if
 // the gateway could not carry the image to the model, since a review
 // without it would be blind.
-func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, png []byte, moves bool) (string, error) {
+func (c *llmClient) reviewFigure(ctx context.Context, lang, figure string, svg, png []byte, kind string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, reviewTimeout)
 	defer cancel()
 
-	system, err := renderPrompt(promptFigureReview, drawData{Language: languageName(lang), Width: reviewWidth, Motion: moves})
+	system, err := renderPrompt(promptFigureReview, drawDataFor(lang, kind))
 	if err != nil {
 		return "", err
 	}

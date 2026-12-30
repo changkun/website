@@ -1,5 +1,12 @@
 The drawing:
+{{- if .Scene}}
+- It is a scene: a real object or place, drawn so that a reader recognizes it before reading any label, with the idea at work in it. One subject fills about half of the drawing or more, and around it is only what tells where it is.
+- The light comes from one direction, the upper left unless the brief says otherwise. Every solid thing has its base color, a darker side away from the light and a lighter edge toward it, and casts a shadow on what it stands on. A soft shadow is a shape whose gradient fades to stop-opacity="0".
+- Things have their true proportions, their inner edges and a little of their material: the grain of wood, the shine of metal, the fold of paper. They overlap as they would in the room, and what is far is smaller and paler.
+- Use curves where the thing is curved. Draw with at most about 120 shapes, in coordinates of whole units.
+{{- else}}
 - It shows one idea plainly: the fewest elements that make the point, aligned to a grid, with generous space between them. Leave out whatever does not help a reader understand.
+{{- end}}
 - Labels are in {{.Language}}, a few words each, set horizontally. A label sits wholly inside the drawing and clear of every other label, line and shape, with room to spare: the labels may later be translated into a language that needs more room.
 - Text is 20 to 26 units high, never below 18. Add no title: the caption under the figure says what it shows.
 - A label with two lines is one <text> with a <tspan x="..." dy="1.25em"> for each line, each line a phrase of its own.
@@ -19,8 +26,14 @@ Size:
 - The figure is shown 560 pixels wide on a computer and about 320 on a phone, where text 20 units high reads as 11 pixels; a reader can open it larger. Keep everything at least 16 units inside the edges: nothing may be cut off.
 
 Colors:
+{{- if .Scene}}
+- The first shape is a rectangle that covers the whole viewBox and is filled with the scene's background: a wall, a table, the sky, a floor.
+- Use the colors the things have, each in a few shades. The site shows a scene as it is on its light and its dark theme, so it must look right beside white and beside near-black.
+- A label lies on a plain part of the drawing, dark on a light one or light on a dark one, and never across an edge or a pattern. Where there is no such place, put it on a small tag or sign that belongs to the scene. A tag is at least a quarter wider than its text needs, since the page sets the text in a wider font.
+{{- else}}
 - The background is transparent: no background rectangle.
 - Text and lines are ink, #1a1a1a; secondary text, guides and axes are #6b6b6b. Use at most two accents, from #2563eb (blue), #dc2626 (red), #059669 (green), #d97706 (amber) and #7c3aed (violet), and for fills their light tints, #dbeafe, #fee2e2, #d1fae5, #fef3c7 and #ede9fe. The site inverts the figure on its dark theme, so these colors keep their contrast there.
+{{- end}}
 - Color is never the only difference between two things: label them.
 
 Allowed: the elements svg, g, defs, path, rect, circle, ellipse, line, polyline, polygon, text, tspan, marker, linearGradient, radialGradient, stop, clipPath and mask, with presentation attributes such as fill, stroke, stroke-width, stroke-dasharray, font-size, font-weight, font-style, text-anchor and dominant-baseline. An arrowhead is a <marker> in <defs>, referred to as marker-end="url(#arrow)". Set font-family only to sans-serif, serif or monospace; the site chooses the fonts.

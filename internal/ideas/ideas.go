@@ -30,7 +30,7 @@ type Service struct {
 	log    *log.Logger
 	llm    *llmClient
 	github *githubClient
-	photos *photoClient // nil without OPENAI_API_KEY: figures are diagrams only
+	photos *photoClient // nil without OPENAI_API_KEY: figures are drawings only
 	render renderer     // nil without an SVG renderer: diagrams go unreviewed
 }
 
@@ -92,7 +92,7 @@ func newWriter(l *log.Logger) *Service {
 	if key := os.Getenv("OPENAI_API_KEY"); key != "" {
 		s.photos = &photoClient{key: key}
 	} else {
-		l.Println("figures are diagrams only, photos need OPENAI_API_KEY")
+		l.Println("figures are drawings only, photos need OPENAI_API_KEY")
 	}
 	if s.render == nil {
 		l.Println("figures are not reviewed, no SVG renderer (resvg or rsvg-convert) is on PATH")

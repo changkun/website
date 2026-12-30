@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -273,6 +274,71 @@ func TestFiguresMakesAndTranslates(t *testing.T) {
 	}
 }
 
+// TestFiguresScene checks that a scene is drawn and reviewed by the rules
+// of scenes, and that its drawing keeps its background and is marked as a
+// scene in both languages, through a correction that lost the mark; and
+// that a diagram gets neither the rules nor the mark, though its drawing
+// carries it.
+func TestFiguresScene(t *testing.T) {
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 320"%s><rect width="560" height="320" fill="#ffffff"/><text x="20" y="40">Parcel</text></svg>`
+	g := newRoutedGateway(t, func(task string, req map[string]any) (string, string) {
+		switch task {
+		case "plan":
+			return planReply(t,
+				figureSpec{Kind: "scene", After: "Context", Caption: "A sorting belt.", Brief: "A belt."},
+				figureSpec{Kind: "diagram", After: "Context", Caption: "Nodes.", Brief: "Two nodes."}), ""
+		case "draw":
+			return fmt.Sprintf(svg, ` data-scene="true"`), ""
+		case "review":
+			return fmt.Sprintf(svg, ""), ""
+		case "labels":
+			return labelsReply(t, req, map[string]string{"Parcel": "包裹"}), ""
+		case "proofread":
+			return `{"1": ["邮包"]}`, ""
+		}
+		return "", ""
+	})
+	svc := newFigureService(t, g.srv.URL)
+	svc.render = fakeRender
+	figs := svc.figures(context.Background(), "en", "T", "I", deepDiveEn, nil)
+	if len(figs) != 2 {
+		t.Fatalf("made %d figures, want 2", len(figs))
+	}
+	for _, f := range figs {
+		scene := f.spec.Kind == kindScene
+		drawings := map[string][]byte{"the draft": f.draft}
+		for name, b := range f.files {
+			drawings[name] = b
+		}
+		if len(drawings) != 3 {
+			t.Errorf("the %s has %d drawings, want 3", f.spec.Kind, len(drawings))
+		}
+		for name, b := range drawings {
+			if IsScene(b) != scene || strings.Contains(string(b), "#ffffff") != scene {
+				t.Errorf("the %s's %s: marked or with a background, want %v:\n%s", f.spec.Kind, name, scene, b)
+			}
+		}
+		if zh := string(f.files[f.name("zh")]); !strings.Contains(zh, "邮包") {
+			t.Errorf("the %s was not translated and proofread:\n%s", f.spec.Kind, zh)
+		}
+	}
+	for _, task := range []string{"draw", "review"} {
+		calls := g.calls(task)
+		if len(calls) != 2 {
+			t.Fatalf("%d calls to %s, want 2", len(calls), task)
+		}
+		for _, req := range calls {
+			scene := strings.Contains(userText(req), "A belt.")
+			if got := strings.Contains(systemText(req), "It is a scene"); got != scene {
+				t.Errorf("%s: the rules of scenes = %v, want %v", task, got, scene)
+			}
+			if got := strings.Contains(systemText(req), "no background rectangle"); got == scene {
+				t.Errorf("%s: the rules of diagrams = %v, want %v", task, got, !scene)
+			}
+		}
+	}
+}
+
 // TestFiguresKeepDraft checks that a figure keeps its first drawing when
 // its review cannot help: no renderer, a render that fails, an image the
 // gateway could not carry, a model that finds it right, and a correction
@@ -394,6 +460,12 @@ func TestCheckPlan(t *testing.T) {
 		{name: "no caption", spec: diagram(func(s *figureSpec) { s.Caption = " " })},
 		{name: "no brief", spec: diagram(func(s *figureSpec) { s.Brief = "" })},
 		{name: "an unknown kind", spec: diagram(func(s *figureSpec) { s.Kind = "video" })},
+		{name: "a scene", keep: true, spec: diagram(func(s *figureSpec) { s.Kind = "Scene" })},
+		{name: "a scene with an invented number", spec: diagram(func(s *figureSpec) {
+			s.Kind = "scene"
+			s.Source = "https://arxiv.org/abs/2603.01213"
+			s.Data = []datum{{Value: "40"}}
+		})},
 		{name: "a figure that moves", keep: true, spec: diagram(func(s *figureSpec) { s.Kind = "Motion"; s.Motion = "It plays." })},
 		{name: "a figure that moves, without its motion", spec: diagram(func(s *figureSpec) { s.Kind = "motion"; s.Motion = " " })},
 		{name: "a photo without a key", spec: diagram(func(s *figureSpec) { s.Kind = "photo" })},

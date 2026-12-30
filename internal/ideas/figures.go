@@ -20,10 +20,10 @@ import (
 )
 
 // The figures step runs after the deep dive is written. One call plans up
-// to three figures for it; each diagram is drawn as SVG, checked against a
-// whitelist, and shown to the model as a render to correct; each photo is
-// made by OpenAI's Image API. A figure that moves is drawn and reviewed as
-// a diagram, its first frame; then the model writes keyframes over it, and
+// to three figures for it; each scene or diagram is drawn as SVG, checked
+// against a whitelist, and shown to the model as a render to correct; each
+// photo is made by OpenAI's Image API. A figure that moves is drawn and
+// reviewed as a diagram, its first frame; then the model writes keyframes over it, and
 // reviews them from renders of its frames. One call translates the
 // figures' texts, and another those that came back missing; and each
 // translated drawing is shown to the model as a render to proofread its
@@ -43,8 +43,10 @@ const (
 	maxAlt         = 400  // runes
 )
 
-// Kinds of figure. A figure that moves is a diagram with keyframes.
+// Kinds of figure. A scene draws a real object or place, with a background
+// and colours of its own. A figure that moves is a diagram with keyframes.
 const (
+	kindScene   = "scene"
 	kindDiagram = "diagram"
 	kindMotion  = "motion"
 	kindPhoto   = "photo"
@@ -95,8 +97,8 @@ func (n *numText) UnmarshalJSON(b []byte) error {
 type figure struct {
 	spec    figureSpec
 	n       int       // its number, in its file names
-	svg     []byte    // a diagram, labelled in the deep dive's language
-	draft   []byte    // a diagram as first drawn, before its review
+	svg     []byte    // a scene or diagram, labelled in the deep dive's language
+	draft   []byte    // a scene or diagram as first drawn, before its review
 	caption bilingual // shown under it
 	alt     bilingual // for a reader who cannot see it
 	files   map[string][]byte
@@ -107,7 +109,7 @@ type figure struct {
 	motionDraft []byte // the keyframes as first written, before their review
 }
 
-// name is the file that shows f in lang. A diagram has a file for each
+// name is the file that shows f in lang. A drawing has a file for each
 // language, a photo one for both.
 func (f *figure) name(lang string) string {
 	if f.spec.Kind == kindPhoto {
@@ -204,8 +206,8 @@ func (s *Service) checkPlan(specs []figureSpec, known string) []figureSpec {
 		switch {
 		case len(out) == maxFigures:
 			why = fmt.Sprintf("a deep dive has at most %d figures", maxFigures)
-		case f.Kind != kindDiagram && f.Kind != kindMotion && f.Kind != kindPhoto:
-			why = fmt.Sprintf("its kind %q is not diagram, motion or photo", f.Kind)
+		case f.Kind != kindScene && f.Kind != kindDiagram && f.Kind != kindMotion && f.Kind != kindPhoto:
+			why = fmt.Sprintf("its kind %q is not scene, diagram, motion or photo", f.Kind)
 		case f.Kind == kindMotion && strings.TrimSpace(f.Motion) == "":
 			why = "a figure that moves needs its motion described"
 		case f.Kind == kindPhoto && s.photos == nil:
@@ -230,7 +232,8 @@ var numberRe = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 
 // checkData returns why the numbers or the source of f cannot be trusted,
 // or "" if they can: every number a chart shows, and its source, must be
-// written in the idea, its linked pages or the deep dive.
+// written in the idea, its linked pages or the deep dive. The same holds
+// for the measured numbers written in a scene.
 func checkData(f figureSpec, known string) string {
 	if len(f.Data) > 0 && f.Source == "" {
 		return "its data has no source"
@@ -293,7 +296,7 @@ func numbered(specs []figureSpec, taken []string) []*figure {
 	return figs
 }
 
-// makeFigure draws the diagram or makes the photo f.
+// makeFigure draws the scene or diagram f, or makes the photo f.
 func (s *Service) makeFigure(ctx context.Context, f *figure, lang, deepDive string) error {
 	if f.spec.Kind == kindPhoto {
 		prompt, err := renderPrompt(promptFigurePhoto, f.spec)
@@ -313,19 +316,18 @@ func (s *Service) makeFigure(ctx context.Context, f *figure, lang, deepDive stri
 	if err != nil {
 		return err
 	}
-	s.log.Printf("figures: drawing diagram %d...", f.n)
-	moves := f.spec.Kind == kindMotion
-	reply, err := s.llm.drawFigure(ctx, lang, string(spec), deepDive, moves)
+	s.log.Printf("figures: drawing %s %d...", f.spec.Kind, f.n)
+	reply, err := s.llm.drawFigure(ctx, lang, string(spec), deepDive, f.spec.Kind)
 	if err != nil {
 		return err
 	}
-	draft, err := sanitizeSVG(svgOf(reply))
+	draft, err := sanitizeDrawing(svgOf(reply), f.spec.Kind == kindScene)
 	if err != nil {
 		return fmt.Errorf("the drawing was refused: %w", err)
 	}
 	f.draft = draft
 	f.svg = s.review(ctx, f, lang, string(spec))
-	if moves {
+	if f.spec.Kind == kindMotion {
 		s.animate(ctx, f, lang, string(spec))
 	}
 	return nil
@@ -338,32 +340,32 @@ func (s *Service) makeFigure(ctx context.Context, f *figure, lang, deepDive stri
 // correction that fails either keeps the drawing as it was, which passed.
 func (s *Service) review(ctx context.Context, f *figure, lang, spec string) []byte {
 	if s.render == nil {
-		s.log.Printf("figures: diagram %d not reviewed, no SVG renderer is installed", f.n)
+		s.log.Printf("figures: drawing %d not reviewed, no SVG renderer is installed", f.n)
 		return f.draft
 	}
 	png, err := s.render(ctx, f.draft, reviewWidth)
 	if err != nil {
-		s.log.Printf("figures: diagram %d not reviewed, rendering failed: %v", f.n, err)
+		s.log.Printf("figures: drawing %d not reviewed, rendering failed: %v", f.n, err)
 		return f.draft
 	}
-	s.log.Printf("figures: reviewing diagram %d...", f.n)
-	reply, err := s.llm.reviewFigure(ctx, lang, spec, f.draft, png, f.spec.Kind == kindMotion)
+	s.log.Printf("figures: reviewing drawing %d...", f.n)
+	reply, err := s.llm.reviewFigure(ctx, lang, spec, f.draft, png, f.spec.Kind)
 	if err != nil {
-		s.log.Printf("figures: diagram %d not reviewed: %v", f.n, err)
+		s.log.Printf("figures: drawing %d not reviewed: %v", f.n, err)
 		return f.draft
 	}
 	if !strings.Contains(reply, "<svg") {
 		return f.draft // the model found it right
 	}
-	fixed, err := sanitizeSVG(svgOf(reply))
+	fixed, err := sanitizeDrawing(svgOf(reply), f.spec.Kind == kindScene)
 	if err == nil {
 		_, err = s.render(ctx, fixed, reviewWidth)
 	}
 	if err != nil {
-		s.log.Printf("figures: diagram %d keeps its first drawing, the correction failed: %v", f.n, err)
+		s.log.Printf("figures: drawing %d keeps its first drawing, the correction failed: %v", f.n, err)
 		return f.draft
 	}
-	s.log.Printf("figures: diagram %d corrected", f.n)
+	s.log.Printf("figures: drawing %d corrected", f.n)
 	return fixed
 }
 
@@ -479,7 +481,7 @@ func checkItem(it labelItem, got []string) ([]string, bool) {
 
 // translateFigures translates the captions, descriptions and labels of
 // figs, written in lang, and gives each figure its texts in both
-// languages and its files: a diagram's drawing in lang, and a copy with
+// languages and its files: its drawing in lang, and a copy with
 // its labels translated, proofread once. It asks for every text in one
 // call, and once more for those that came back missing or unusable. A
 // figure whose texts stay incomplete is dropped; it returns the rest.

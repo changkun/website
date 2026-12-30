@@ -98,11 +98,18 @@ type figuresInputData struct {
 // drawData is the data for figure_draw.tmpl, figure_rules.tmpl,
 // figure_review.tmpl and the prompts of keyframes: the English name of
 // the labels' language, the width in pixels of the render a review sees,
-// and whether the figure moves.
+// whether the figure moves, and whether it is a scene.
 type drawData struct {
 	Language string
 	Width    int
 	Motion   bool
+	Scene    bool
+}
+
+// drawDataFor is the drawData of a figure of the given kind with its
+// labels in lang.
+func drawDataFor(lang, kind string) drawData {
+	return drawData{Language: languageName(lang), Width: reviewWidth, Motion: kind == kindMotion, Scene: kind == kindScene}
 }
 
 // figureInputData is the data for figure_input.tmpl and

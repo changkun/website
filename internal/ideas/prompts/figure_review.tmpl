@@ -6,7 +6,14 @@ Look at the render and check for:
 - text too small to read on a phone, below 18 units in the SVG;
 - arrows and lines that miss what they connect or point at the wrong thing;
 - labels or numbers that differ from the brief, misspellings, and anything that does not match the caption;
+{{- if .Scene}}
+- a thing that a reader would not recognize without its label, or that has the wrong proportions;
+- light and shadows that do not agree on one direction, and things that float above what they should stand on;
+- a label that is hard to read on what lies under it;
+- clutter: things that help neither the point nor to tell where the scene is.
+{{- else}}
 - clutter: elements that do not help the point.
+{{- end}}
 
 The figure was drawn by these rules, and a corrected figure keeps to them:
 
