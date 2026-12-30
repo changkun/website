@@ -1,6 +1,6 @@
 {{define "content"}}{{$lists := .Data.Lists}}
 <div class="page">
-<div class="head"><h1>Sources</h1><p class="muted">Each is read by date, once an hour. A site’s own ranking is never used. Anyone can read the lists at /news/; the items of a source marked Private are there only when you are logged in.</p></div>
+<div class="head"><h1>Sources</h1><p class="muted">Each is read by date, once an hour, or twice a day after two months without a post. A site’s own ranking is never used. Anyone can read the lists at /news/; the items of a source marked Private are there only when you are logged in.</p></div>
 {{template "find" ""}}
 {{if not .Data.Hub}}<p class="note">RSSHub is not connected. Sites that have no feed, such as Bilibili, Weibo and Zhihu, need it: set RSSHUB_URL.</p>{{end}}
 <ul class="sources">

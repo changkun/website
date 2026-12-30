@@ -198,6 +198,13 @@ func (s *Service) say(doing string) {
 // costs the source almost nothing.
 const refreshEvery = time.Hour
 
+// quiet is how long after its newest post a source is read only every
+// quietEvery, besides when a list is made.
+const (
+	quiet      = 60 * 24 * time.Hour
+	quietEvery = 12 * time.Hour
+)
+
 // refresh reads the sources that are due and rates what is new. all also
 // reads those that are due soon, so an edition has the latest. It returns
 // the settings, which change when a new source is worked out.
@@ -230,8 +237,18 @@ func (s *Service) refresh(ctx context.Context, c *Config, all bool) *Config {
 	return c
 }
 
+// pauseOf is how long to wait between two sources of a site. arXiv asks for
+// three seconds, which is right for a site that says nothing too. YouTube's
+// feeds are small files, and the owner may follow a hundred channels.
+func pauseOf(site string) time.Duration {
+	if site == "www.youtube.com" {
+		return time.Second
+	}
+	return 3 * time.Second
+}
+
 // fetch reads sources at the same time, but those of one site one after
-// another with a pause, as arXiv asks for.
+// another with a pause.
 func (s *Service) fetch(ctx context.Context, due []*Source) {
 	sites := map[string][]*Source{}
 	for _, src := range due {
@@ -240,7 +257,7 @@ func (s *Service) fetch(ctx context.Context, due []*Source) {
 	}
 	slots := make(chan struct{}, 8)
 	var wg sync.WaitGroup
-	for _, group := range sites {
+	for site, group := range sites {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
@@ -249,7 +266,7 @@ func (s *Service) fetch(ctx context.Context, due []*Source) {
 					select {
 					case <-ctx.Done():
 						return
-					case <-time.After(3 * time.Second):
+					case <-time.After(pauseOf(site)):
 					}
 				}
 				s.fetchOne(ctx, src)
@@ -292,6 +309,9 @@ func (s *Service) fetchOne(ctx context.Context, src *Source) {
 		wait := min(refreshEvery<<min(st.Fails-1, 5), 24*time.Hour)
 		var se *statusError
 		if errors.As(err, &se) {
+			if se.code >= 500 && !strings.HasPrefix(src.URL, hubScheme) { // the site has trouble, which passes
+				wait = refreshEvery
+			}
 			wait = max(wait, se.wait)
 		}
 		st.Next = now.Add(wait)
@@ -309,6 +329,9 @@ func (s *Service) fetchOne(ctx context.Context, src *Source) {
 		found := *src
 		found.Kind = kind
 		s.add(&found, es, first, now)
+	}
+	if !st.Last.IsZero() && now.Sub(st.Last) > quiet {
+		st.Next = now.Add(quietEvery)
 	}
 	s.states[src.ID] = &st
 }

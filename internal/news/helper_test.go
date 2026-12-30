@@ -23,6 +23,7 @@ type fakeWeb struct {
 	mu    sync.Mutex
 	pages map[string]string
 	moved map[string]string
+	codes map[string]int // what an address answers instead of its page
 	asked []string
 }
 
@@ -38,6 +39,9 @@ func (f *fakeWeb) RoundTrip(r *http.Request) (*http.Response, error) {
 	if to, ok := f.moved[addr]; ok {
 		h.Set("Location", to)
 		return answer(http.StatusFound, "")
+	}
+	if code := f.codes[addr]; code != 0 {
+		return answer(code, "")
 	}
 	body, ok := f.pages[addr]
 	if !ok {

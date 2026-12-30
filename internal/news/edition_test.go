@@ -93,6 +93,35 @@ func newsWeb() *fakeWeb {
 	}}
 }
 
+// TestNextRead checks when a source is read again: in an hour, also while its
+// site has trouble, later and later if it is gone, and seldom if it is quiet.
+func TestNextRead(t *testing.T) {
+	c := rankConfig()
+	web := &fakeWeb{codes: map[string]int{"b.example/feed": 503}, pages: map[string]string{
+		"a.example/feed": rss("A", "New | https://a.example/1 | 3"),
+	}}
+	s := testService(t, web, c)
+	read := func(n, times int) time.Duration {
+		for range times {
+			s.fetchOne(t.Context(), c.Sources[n])
+		}
+		return s.states[c.Sources[n].ID].Next.Sub(testNow)
+	}
+	if got := read(0, 1); got != time.Hour {
+		t.Errorf("a source that answers: %v", got)
+	}
+	if got := read(1, 4); got != time.Hour {
+		t.Errorf("a site with trouble: %v", got)
+	}
+	if got := read(2, 4); got != 8*time.Hour {
+		t.Errorf("a source that is gone: %v", got)
+	}
+	web.pages["a.example/feed"] = rss("A", "Old | https://a.example/1 | 1700")
+	if got := read(0, 1); got != 12*time.Hour {
+		t.Errorf("a quiet source: %v", got)
+	}
+}
+
 // TestStep reads sources, makes both editions, and does not make them twice
 // or show an item twice.
 func TestStep(t *testing.T) {
