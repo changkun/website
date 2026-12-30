@@ -109,6 +109,7 @@ func TestInlineFigures(t *testing.T) {
 	root := fstest.MapFS{}
 	files := map[string]string{
 		"fig-1.en.svg": drawing("Walker"), "fig-1.zh.svg": drawing("行者标签"), "fig-2.en.svg": drawing("Node"),
+		"fig-4.en.svg":      strings.Replace(drawing("Belt"), "<svg", `<svg data-scene="true"`, 1),
 		"fig-3.en.svg":      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300"><rect width="5" height="5" onclick="alert(1)"/></svg>`,
 		"diagram.svg":       drawing("Other"),
 		"fig-1.motion.json": `{"control":"play","frames":[{"set":{}},{"set":{}}]}`,
@@ -160,6 +161,19 @@ func TestInlineFigures(t *testing.T) {
 	}
 	if strings.Contains(p.Plain, "Walker") || strings.Contains(p.Plain, "行者标签") {
 		t.Errorf("the plain text holds a drawing's labels: %s", p.Plain)
+	}
+
+	scene := page("fig-4.en.svg", "fig-2.en.svg")
+	if err := render(scene, []byte("![a belt](fig-4.en.svg \"A belt.\")\n\n![still](fig-2.en.svg \"Two nodes.\")\n")); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]string{
+		string(scene.Content): `<figure class="scene"><a class="figure-zoom" href="/blog/ideas/walk/fig-4.en.svg"><img `,
+		string(scene.Article): `<figure class="scene"><a class="figure-zoom" href="/blog/ideas/walk/fig-4.en.svg"><svg `,
+	} {
+		if !strings.Contains(text, want) || strings.Count(text, `class="scene"`) != 1 {
+			t.Errorf("the scene, and only it, is not marked with %q:\n%s", want, text)
+		}
 	}
 
 	still := page("fig-2.en.svg", "fig-3.motion.json")

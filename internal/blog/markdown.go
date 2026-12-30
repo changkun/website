@@ -444,6 +444,7 @@ type figure struct {
 	svg    []byte // the drawing to write in place of the image, or nil
 	prefix string // before the drawing's ids
 	motion string // the address of the drawing's keyframes, if it moves
+	scene  bool   // the drawing has a background and colours of its own
 	inline bool   // write svg rather than the image
 }
 
@@ -503,6 +504,7 @@ func figures(doc ast.Node, src []byte, links map[string]string, read func(name s
 		}
 		f.prefix = prefix
 		f.motion = moving[string(img.Destination)]
+		f.scene = ideas.IsScene(f.svg)
 	}
 	return figs
 }
@@ -533,7 +535,8 @@ func motionFigures(links map[string]string) map[string]string {
 // figure draws a figure: its image, or its drawing, without the title,
 // inside a link to its file, and the title as a caption. A drawing that
 // moves is marked with the address of its keyframes and the prefix of its
-// ids, for motion.js.
+// ids, for motion.js. A scene is marked as one, for the dark theme to
+// leave its colours alone, in lists too.
 func (r *blogRenderer) figure(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
 	if !entering {
 		return ast.WalkContinue, nil
@@ -542,6 +545,9 @@ func (r *blogRenderer) figure(w util.BufWriter, src []byte, node ast.Node, enter
 	dest := gohtml.EscapeString(canonical(string(n.image.Destination)))
 	inline := n.inline && n.svg != nil
 	w.WriteString("<figure")
+	if n.scene {
+		w.WriteString(` class="scene"`)
+	}
 	if inline && n.motion != "" {
 		w.WriteString(` data-motion="` + gohtml.EscapeString(canonical(n.motion)) + `" data-prefix="` + n.prefix + `"`)
 	}

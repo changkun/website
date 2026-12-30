@@ -700,6 +700,11 @@ svg { width: 16px; height: 16px; flex: none; }
     filter: invert(1) hue-rotate(180deg);
 }
 
+/* A scene has a background and colours of its own: it shows as it is on
+ * either theme, with the corners of a photo. */
+[data-theme="dark"] .idea-augmented figure.scene a.figure-zoom > :is(svg, img) { filter: none; }
+.prose figure.scene a.figure-zoom > svg { border-radius: 8px; }
+
 /* zoom.js's view of one image, over the whole page in its background
  * colour, with the caption below and a close button at the corner. */
 .zoom {
